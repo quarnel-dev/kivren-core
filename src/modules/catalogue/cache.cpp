@@ -257,16 +257,15 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     const bool firstMount = !startupSeen;
     startupSeen = true;
 
-    // Unknown mod sizes can make prewarming more expensive than the first
-    // click. Outside Rewired, let the first offline visit populate the cache.
-    if (genericProfile) {
+    if (!firstMount)
+        return;
+
+    // Check the mounted module, not -modname: Activate also reaches this callback.
+    // Keep lazy caching for other mods so a large map pack cannot delay their menu.
+    if (!engine::dowde::ModuleNameEquals(activeModule, "DoWRewired")) {
         Log("cache_ready_on_first_open");
         return;
     }
-
-    // The bundled prewarm is only valid on the first direct Rewired mount.
-    if (!firstMount)
-        return;
 
     Log("prewarm_begin");
     using GetManagerFn = void* (*)();

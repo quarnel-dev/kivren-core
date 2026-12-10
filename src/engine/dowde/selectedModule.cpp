@@ -49,4 +49,18 @@ const void* SelectedModule(BYTE* image, HMODULE self) {
 
     return stack.top;
 }
+
+bool ModuleNameEquals(const void* module, const char* expected) {
+    // In the verified module layout the internal name starts at byte zero.
+    // Compare a bounded name including its terminator; never match prefixes.
+    constexpr std::size_t moduleNameCapacity = 128;
+    const auto length = std::strlen(expected);
+    if (!module || !length || length >= moduleNameCapacity)
+        return false;
+
+    char name[moduleNameCapacity]{};
+    SIZE_T size = 0;
+    return ReadProcessMemory(GetCurrentProcess(), module, name, length + 1, &size) &&
+           size == length + 1 && name[length] == '\0' && _stricmp(name, expected) == 0;
+}
 } // namespace kivren::engine::dowde
