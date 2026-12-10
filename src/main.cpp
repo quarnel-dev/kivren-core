@@ -1,0 +1,21 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "core/config.hpp"
+#include "core/runtime.hpp"
+
+// Return the stock DXP3Mod interface unchanged. A missing interface or an
+// unselected profile must not activate any Kivren features.
+extern "C" void* KivrenGetDllInterface() {
+    const auto stock = GetModuleHandleW(L"DXP3Mod.dll");
+
+    const auto get =
+        stock ? reinterpret_cast<void* (*)()>(GetProcAddress(stock, "GetDllInterface")) : nullptr;
+
+    auto* result = get ? get() : nullptr;
+
+    if (result && kivren::core::ConfigureRewired()) {
+        kivren::core::InstallFeatures();
+    }
+
+    return result;
+}

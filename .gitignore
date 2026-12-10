@@ -1,0 +1,7 @@
+# Build outputs
+/build/
+/dist/
+
+# Local IDE caches
+/.vs/
+/.vscode/ipch/

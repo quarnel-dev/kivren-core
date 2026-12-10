@@ -1,0 +1,400 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <shellapi.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
+#include <cstddef>
+#include <initializer_list>
+#include "modules/catalogue/mapList.hpp"
+#include "engine/dowde/catalogueBindings.hpp"
+#include "modules/catalogue/fileWatch.hpp"
+#include "modules/search/widget.hpp"
+
+namespace kivren::catalogue {
+
+namespace {
+
+// These are PE build identifiers and image-relative addresses for one verified
+// DoW DE build, not configurable settings. Arm checks the image before using them.
+constexpr DWORD kTimestamp = 0x6b112a2b;
+constexpr DWORD kImageSize = 0x18ed000;
+constexpr uintptr_t kStartupCall = 0xcb9a21;
+constexpr uintptr_t kStartupOriginal = 0xbdcf60;
+constexpr uintptr_t kWorldManagerGetter = 0x1161520;
+constexpr uintptr_t kEngineDeallocate = 0x122ac38;
+constexpr uintptr_t kCatalogueCall = 0xcb4b7d;
+constexpr uintptr_t kCatalogue = 0x115d780;
+constexpr uintptr_t kRecordCopy = 0x1159820;
+constexpr uintptr_t kRecordDestructor = 0x1159c20;
+constexpr uintptr_t kVectorGrowAndAppend = 0x115a640;
+constexpr char kEnumeratorTag[] = "Data:Scenarios/MP/";
+constexpr wchar_t kMod[] = L"DoWRewired";
+using CatalogueFn = void (*)(void*, EngineVector*);
+using CopyFn = void (*)(void*, const void*);
+using DestroyFn = void (*)(void*);
+using GrowFn = void (*)(EngineVector*, void*, const void*);
+using InterfaceFn = void* (*)();
+
+BYTE* image;
+CatalogueFn makeCatalogue;
+CopyFn copyRecord;
+DestroyFn destroyRecord;
+GrowFn growAndAppend;
+LONG armed;
+DWORD uiThread;
+bool withinCall;
+bool measureOnly;
+bool startupSeen;
+bool firstClickSeen;
+bool initialOfflineRefresh;
+bool cacheAllowed;
+void* cachedManager;
+void* cachedVector;
+BYTE* savedRecords;
+size_t savedCount;
+HANDLE logFile = INVALID_HANDLE_VALUE;
+LARGE_INTEGER frequency{};
+
+} // namespace
+
+// Validate the observed begin/end/capacity layout before counting records.
+// Malformed or oversized state must stay on the stock path.
+bool Count(const EngineVector& v, size_t& count) {
+    if (!v.begin) {
+        count = 0;
+        return !v.end && !v.capacity;
+    }
+
+    if (v.end < v.begin || v.capacity < v.end || (v.end - v.begin) % kRecordBytes ||
+        (v.capacity - v.begin) % kRecordBytes)
+        return false;
+
+    count = (v.end - v.begin) / kRecordBytes;
+    return count <= kMaxRecords;
+}
+
+void Log(const char* event, size_t count, unsigned long long us) {
+    if (logFile == INVALID_HANDLE_VALUE)
+        return;
+
+    char line[128];
+    const int n = std::snprintf(line, sizeof(line), "%s,%zu,%llu\r\n", event, count, us);
+    DWORD written;
+    if (n > 0 && n < static_cast<int>(sizeof(line)))
+        WriteFile(logFile, line, n, &written, nullptr);
+}
+
+namespace {
+
+// Release record contents with the game destructor; the cache backing block is retained.
+void ClearCache() {
+    for (size_t i = 0; i < savedCount; ++i)
+        destroyRecord(savedRecords + i * kRecordBytes);
+    savedCount = 0;
+    cachedManager = nullptr;
+    cachedVector = nullptr;
+}
+
+bool OpenLog() {
+    constexpr wchar_t leaf[] = L"DoWRewired-catalogue.csv";
+
+    wchar_t file[MAX_PATH]{};
+    const DWORD n = GetTempPathW(MAX_PATH, file);
+    if (!n || n + sizeof(leaf) / sizeof(*leaf) > MAX_PATH)
+        return false;
+
+    std::memcpy(file + n, leaf, sizeof(leaf));
+    logFile = CreateFileW(file, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                          OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    return logFile != INVALID_HANDLE_VALUE;
+}
+
+bool IsLabLaunch() {
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv)
+        return false;
+
+    bool match = false;
+    for (int i = 1; i < argc; ++i) {
+        if (_wcsicmp(argv[i], L"-modname"))
+            continue;
+        if (match || i + 1 == argc || _wcsicmp(argv[i + 1], kMod)) {
+            match = false;
+            break;
+        }
+        match = true;
+        ++i;
+    }
+    LocalFree(argv);
+    return match;
+}
+
+// The same list widget is shared. Only the exact offline main-menu call chain
+// is eligible; network, editor and other catalogue calls remain unmodified.
+bool OfflineClickInStack() {
+    void* frames[12]{};
+    const auto n = CaptureStackBackTrace(0, 12, frames, nullptr);
+    for (unsigned i = 0; i + 2 < n; ++i)
+        if (frames[i] == image + 0xcb4b82 && frames[i + 1] == image + 0xc54804 &&
+            frames[i + 2] == image + 0xc53324)
+            return true;
+    return false;
+}
+
+unsigned long long MicrosSince(LARGE_INTEGER before) {
+    LARGE_INTEGER after{};
+    QueryPerformanceCounter(&after);
+    return static_cast<unsigned long long>(after.QuadPart - before.QuadPart) * 1000000ULL /
+           static_cast<unsigned long long>(frequency.QuadPart);
+}
+
+// Reuse records only for the offline UI path on the owner thread. Reconstruct
+// a normal engine vector with its copy/grow routines rather than aliasing cached storage.
+__declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
+    if (GetCurrentThreadId() != uiThread || withinCall ||
+        (!initialOfflineRefresh && !OfflineClickInStack())) {
+        makeCatalogue(manager, out);
+        return;
+    }
+    withinCall = true;
+    const bool first = !firstClickSeen;
+    firstClickSeen = true;
+    LARGE_INTEGER before{};
+    QueryPerformanceCounter(&before);
+    size_t count = 0;
+    const bool validEmpty = out && Count(*out, count) && count == 0;
+    bool changed = false;
+    if (cacheAllowed && !PollChanges(changed)) {
+        cacheAllowed = false;
+        Log("watch_lost");
+    }
+
+    if (changed || !cacheAllowed ||
+        (savedCount && (cachedManager != manager || (cachedVector && cachedVector != out)))) {
+        if (changed)
+            Log("invalidated");
+        ClearCache();
+    }
+
+    if (cacheAllowed && validEmpty && savedCount) {
+        for (size_t i = 0; i < savedCount; ++i) {
+            const BYTE* from = savedRecords + i * kRecordBytes;
+            if (out->end == out->capacity)
+                growAndAppend(out, reinterpret_cast<void*>(out->end), from);
+            else {
+                copyRecord(reinterpret_cast<void*>(out->end), from);
+                out->end += kRecordBytes;
+            }
+        }
+        Log(first ? "first_hit" : "hit", savedCount, MicrosSince(before));
+        cachedVector = out;
+        withinCall = false;
+        return;
+    }
+    makeCatalogue(manager, out);
+    const auto elapsed = MicrosSince(before);
+    count = 0;
+    const bool built = out && Count(*out, count) && count != 0;
+    Log(measureOnly ? "baseline" : (first ? "first_native" : "native"), count, elapsed);
+    if (cacheAllowed && validEmpty && built) {
+        bool changedDuringBuild = false;
+        if (!PollChanges(changedDuringBuild)) {
+            cacheAllowed = false;
+            Log("watch_lost");
+        } else if (changedDuringBuild) {
+            Log("invalidated_during_build");
+        } else {
+            for (size_t i = 0; i < count; ++i)
+                copyRecord(savedRecords + i * kRecordBytes,
+                           reinterpret_cast<const void*>(out->begin + i * kRecordBytes));
+            savedCount = count;
+            cachedManager = manager;
+            cachedVector = out;
+            Log("stored", savedCount);
+        }
+    }
+    withinCall = false;
+}
+
+// Free the temporary catalogue the same way the engine's own temporary
+// catalogue consumer does. No engine allocations are passed to our allocator.
+bool DisposeTemporary(EngineVector& list) {
+    if (!list.begin)
+        return !list.end && !list.capacity;
+
+    if (list.end < list.begin || list.capacity < list.end ||
+        (list.end - list.begin) % kRecordBytes || (list.capacity - list.begin) % kRecordBytes)
+        return false;
+
+    uintptr_t block = list.begin;
+    size_t bytes = list.capacity - list.begin;
+    if (bytes >= 4096) {
+        std::memcpy(&block, reinterpret_cast<const void*>(list.begin - sizeof(uintptr_t)),
+                    sizeof(block));
+        if (block >= list.begin || list.begin - block < 8 || list.begin - block > 39)
+            return false;
+
+        bytes += 39;
+    }
+
+    for (auto entry = list.begin; entry < list.end; entry += kRecordBytes)
+        destroyRecord(reinterpret_cast<void*>(entry));
+    using FreeFn = void (*)(void*, size_t);
+    reinterpret_cast<FreeFn>(image + kEngineDeallocate)(reinterpret_cast<void*>(block), bytes);
+    list = {};
+    return true;
+}
+
+// The original startup callback publishes mod checksums after data mount.
+// Run once, after it returns, before the front end selects its first screen.
+__declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
+    using FinalizeFn = void (*)(void*);
+    reinterpret_cast<FinalizeFn>(image + kStartupOriginal)(context);
+    if (startupSeen || firstClickSeen || GetCurrentThreadId() != uiThread || !cacheAllowed)
+        return;
+
+    startupSeen = true;
+    Log("prewarm_begin");
+    using GetManagerFn = void* (*)();
+    void* manager = reinterpret_cast<GetManagerFn>(image + kWorldManagerGetter)();
+    bool changed = false;
+    if (!manager || !PollChanges(changed)) {
+        Log("prewarm_not_ready");
+        return;
+    }
+    EngineVector temp{};
+    LARGE_INTEGER before{};
+    QueryPerformanceCounter(&before);
+    makeCatalogue(manager, &temp);
+    const auto elapsed = MicrosSince(before);
+    size_t count = 0;
+    if (Count(temp, count) && count && PollChanges(changed) && !changed) {
+        for (size_t i = 0; i < count; ++i)
+            copyRecord(savedRecords + i * kRecordBytes,
+                       reinterpret_cast<const void*>(temp.begin + i * kRecordBytes));
+        savedCount = count;
+        cachedManager = manager;
+        cachedVector = nullptr;
+    }
+
+    const bool disposed = DisposeTemporary(temp);
+    if (!disposed) {
+        cacheAllowed = false;
+        ClearCache();
+        Log("prewarm_cleanup_uncertain");
+    }
+    Log(savedCount ? "prewarm_ready" : "prewarm_discarded", count, elapsed);
+}
+
+using RefreshFn = void (*)(void*, const void*);
+__declspec(noinline) void OpenSearchList(void* state, const void* current) {
+    // This call originates only in the verified offline skirmish screen.
+    // The existing catalogue cache still owns cold/warm map enumeration.
+    initialOfflineRefresh = true;
+    reinterpret_cast<RefreshFn>(image + 0xcb4b20)(state, current);
+    initialOfflineRefresh = false;
+    if (GetCurrentThreadId() == uiThread)
+        search::AttachSearch(state);
+}
+
+void Arm() {
+    constexpr BYTE copyEntry[] = {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10};
+
+    wchar_t mode[24]{};
+    if (!GetEnvironmentVariableW(L"KIVREN_COMBINED_SEARCH", mode, 24) ||
+        (wcscmp(mode, L"prewarm-offline") && wcscmp(mode, L"cache-offline") &&
+         wcscmp(mode, L"baseline")) ||
+        !IsLabLaunch())
+        return;
+
+    if (InterlockedCompareExchange(&armed, 1, 0) != 0)
+        return;
+
+    if (!OpenLog())
+        return;
+
+    Log("session");
+
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
+    if (!dos || dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || dos->e_lfanew > 4096) {
+        Log("unknown_build");
+        return;
+    }
+    image = reinterpret_cast<BYTE*>(const_cast<IMAGE_DOS_HEADER*>(dos));
+    const auto* pe = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
+    if (pe->Signature != IMAGE_NT_SIGNATURE || pe->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+        pe->FileHeader.TimeDateStamp != kTimestamp ||
+        pe->OptionalHeader.SizeOfImage != kImageSize ||
+        std::memcmp(image + 0x144b3d0, kEnumeratorTag, sizeof(kEnumeratorTag)) ||
+        std::memcmp(image + kRecordCopy, copyEntry, sizeof(copyEntry))) {
+        Log("unknown_build");
+        return;
+    }
+
+    if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0)
+        return;
+
+    HMODULE retained = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                            reinterpret_cast<LPCWSTR>(&CachedCatalogue), &retained)) {
+        Log("pin_failed");
+        return;
+    }
+
+    uiThread = GetCurrentThreadId();
+    makeCatalogue = reinterpret_cast<CatalogueFn>(image + kCatalogue);
+    copyRecord = reinterpret_cast<CopyFn>(image + kRecordCopy);
+    destroyRecord = reinterpret_cast<DestroyFn>(image + kRecordDestructor);
+    growAndAppend = reinterpret_cast<GrowFn>(image + kVectorGrowAndAppend);
+
+    measureOnly = !wcscmp(mode, L"baseline");
+    if (!measureOnly) {
+        savedRecords = static_cast<BYTE*>(VirtualAlloc(nullptr, kMaxRecords * kRecordBytes,
+                                                       MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        cacheAllowed = savedRecords && EnsureWatches();
+        if (!cacheAllowed)
+            Log("cache_unavailable");
+    }
+
+    if (!engine::dowde::ConnectCatalogueCall(image, kCatalogueCall, kCatalogue,
+                                             reinterpret_cast<uintptr_t>(&CachedCatalogue), &Log)) {
+        Log("call_not_connected");
+        return;
+    }
+
+    if (cacheAllowed && !wcscmp(mode, L"prewarm-offline") &&
+        !engine::dowde::ConnectCatalogueCall(image, kStartupCall, kStartupOriginal,
+                                             reinterpret_cast<uintptr_t>(&FinalizeModuleAndPrewarm),
+                                             &Log))
+        Log("startup_call_not_connected");
+
+    bool searchArmed = search::ResolveSearchUi(image, uiThread);
+    if (searchArmed &&
+        !engine::dowde::ConnectCatalogueCall(image, 0xc547ff, 0xcb4b20,
+                                             reinterpret_cast<uintptr_t>(&OpenSearchList), &Log)) {
+        searchArmed = false;
+        Log("search_call_not_connected");
+    }
+
+    search::SetSearchArmed(searchArmed);
+    Log(searchArmed ? "armed_search" : "search_ui_unavailable");
+    Log(cacheAllowed ? "armed_cache" : "armed_baseline");
+}
+} // namespace
+
+void CopyRecord(void* dest, const void* src) {
+    copyRecord(dest, src);
+}
+
+void DestroyRecord(void* record) {
+    destroyRecord(record);
+}
+} // namespace kivren::catalogue
+
+void InstallMapSearchAndCache() {
+    kivren::catalogue::Arm();
+}
