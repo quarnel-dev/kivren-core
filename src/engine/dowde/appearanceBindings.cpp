@@ -5,6 +5,7 @@
 #include <cstring>
 #include <initializer_list>
 #include "core/logFiles.hpp"
+#include "engine/dowde/catalogueBindings.hpp"
 #include "modules/appearance/internal.hpp"
 std::uintptr_t SpinnerDrawHook();
 std::uintptr_t SpinnerActivateHook();
@@ -120,103 +121,45 @@ bool InitTiming(bool nativeTest) {
 }
 struct Point {
     std::uintptr_t at, original, observer;
-    std::int32_t oldDelta{}, newDelta{};
 };
-bool RedirectCalls(BYTE* image, Point* points, size_t count) {
-    constexpr BYTE jump[] = {0xFF, 0x25, 0, 0, 0, 0};
 
-    for (size_t i = 0; i < count; ++i) {
-        auto& p = points[i];
-        if (image[p.at] != 0xE8)
+engine::dowde::CatalogueCallPatch scenePatches[4], appearancePatches[2];
+
+void PatchLog(const char* line, std::size_t, unsigned long long) {
+    Log(line);
+}
+
+template <std::size_t count>
+bool RedirectCalls(BYTE* image, const Point (&points)[count],
+                   engine::dowde::CatalogueCallPatch (&patches)[count]) {
+
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& point = points[i];
+        if (!engine::dowde::ConnectCatalogueCall(image, point.at, point.original, point.observer,
+                                                 &PatchLog, patches[i])) {
+            for (auto& patch : patches)
+                engine::dowde::DisconnectCatalogueCall(patch, &PatchLog);
+
             return false;
-
-        std::memcpy(&p.oldDelta, image + p.at + 1, 4);
-        if (static_cast<std::int64_t>(p.at) + 5 + p.oldDelta !=
-            static_cast<std::int64_t>(p.original))
-            return false;
-    }
-
-    const auto base = reinterpret_cast<std::uintptr_t>(image);
-    BYTE* relay = nullptr;
-    for (std::uintptr_t delta = 0x2000000; delta < 0xC000000; delta += 0x10000) {
-        relay = static_cast<BYTE*>(VirtualAlloc(reinterpret_cast<void*>(base + delta), 4096,
-                                                MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
-        if (relay)
-            break;
-    }
-
-    if (!relay)
-        return false;
-
-    for (size_t i = 0; i < count; ++i) {
-        auto& p = points[i];
-        auto* stub = relay + i * 16;
-        std::memcpy(stub, jump, 6);
-        std::memcpy(stub + 6, &p.observer, 8);
-        p.newDelta =
-            static_cast<std::int32_t>(reinterpret_cast<std::uintptr_t>(stub) - (base + p.at + 5));
-    }
-    DWORD oldRelay, ignore;
-    if (!VirtualProtect(relay, 4096, PAGE_EXECUTE_READ, &oldRelay) ||
-        !FlushInstructionCache(GetCurrentProcess(), relay, count * 16)) {
-        VirtualFree(relay, 0, MEM_RELEASE);
-        return false;
-    }
-    HMODULE retained = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                            reinterpret_cast<LPCWSTR>(&BuildBackground), &retained)) {
-        VirtualFree(relay, 0, MEM_RELEASE);
-        return false;
-    }
-    // A CALL can cross a page boundary. Track protections per unique page.
-    struct Page {
-        BYTE* base;
-        DWORD saved;
-    } pages[16]{};
-    size_t opened = 0;
-
-    for (size_t i = 0; i < count; ++i) {
-        for (auto rva : {points[i].at & ~0xFFFull, (points[i].at + 4) & ~0xFFFull}) {
-            auto* page = image + rva;
-            bool exists = false;
-            for (size_t j = 0; j < opened; ++j)
-                exists |= pages[j].base == page;
-            if (exists)
-                continue;
-            DWORD old{};
-            if (opened == 16 || !VirtualProtect(page, 4096, PAGE_EXECUTE_READWRITE, &old)) {
-                while (opened) {
-                    auto& restore = pages[--opened];
-                    VirtualProtect(restore.base, 4096, restore.saved, &ignore);
-                }
-                VirtualFree(relay, 0, MEM_RELEASE);
-                return false;
-            }
-            pages[opened++] = {page, old};
         }
     }
 
-    for (size_t i = 0; i < count; ++i) {
-        const auto& p = points[i];
-        std::memcpy(image + p.at + 1, &p.newDelta, 4);
-    }
-    bool flushed = true;
-    for (size_t j = 0; j < opened; ++j)
-        flushed &= FlushInstructionCache(GetCurrentProcess(), pages[j].base, 4096) != 0;
-    if (!flushed) {
-        for (size_t i = 0; i < count; ++i) {
-            const auto& p = points[i];
-            std::memcpy(image + p.at + 1, &p.oldDelta, 4);
-        }
+    return true;
+}
 
-        for (size_t j = 0; j < opened; ++j)
-            FlushInstructionCache(GetCurrentProcess(), pages[j].base, 4096);
+template <std::size_t count>
+bool RestoreCalls(engine::dowde::CatalogueCallPatch (&patches)[count]) {
+    for (const auto& patch : patches) {
+        if (patch.call && !engine::dowde::OwnsCatalogueCall(patch))
+            return false;
     }
 
-    for (size_t j = 0; j < opened; ++j)
-        if (!VirtualProtect(pages[j].base, 4096, pages[j].saved, &ignore))
-            Log("protect_restore_failed");
-    return flushed;
+    for (auto& patch : patches) {
+        if (!engine::dowde::DisconnectCatalogueCall(patch, &PatchLog))
+            return false;
+    }
+
+    return true;
 }
 
 bool Connect(BYTE* image) {
@@ -226,7 +169,7 @@ bool Connect(BYTE* image) {
         {0xC31D1D, kDrop, reinterpret_cast<std::uintptr_t>(&DropCommander)},
         {0xC31CBE, kDrop, reinterpret_cast<std::uintptr_t>(&DropBackground)},
     };
-    return RedirectCalls(image, points, sizeof points / sizeof points[0]);
+    return RedirectCalls(image, points, scenePatches);
 }
 
 bool ConnectAppearance(BYTE* image) {
@@ -238,7 +181,7 @@ bool ConnectAppearance(BYTE* image) {
         {0xC343CC, kApplyAppearance, reinterpret_cast<std::uintptr_t>(&OnAppearanceSeed)},
         {0xC69FFE, kApplyAppearance, reinterpret_cast<std::uintptr_t>(&OnAppearanceBack)},
     };
-    return RedirectCalls(image, calls, sizeof calls / sizeof calls[0]);
+    return RedirectCalls(image, calls, appearancePatches);
 }
 
 void Arm(bool nativeTest) {
@@ -316,6 +259,38 @@ void Arm(bool nativeTest) {
     }
 }
 } // namespace
+
+bool PrepareAppearanceShutdown() {
+    if (appearanceThread && GetCurrentThreadId() != appearanceThread)
+        return false;
+
+    ForgetSeed();
+    ClearLooks("frontend shutdown");
+    return true;
+}
+
+bool StopAppearanceBindings() {
+    if (appearanceThread && GetCurrentThreadId() != appearanceThread)
+        return false;
+
+    // Unwind the timing hooks first: they may point to the spinner underneath.
+    if (!StopTiming() || !RestoreCalls(appearancePatches) || !RestoreCalls(scenePatches))
+        return false;
+
+    StopWatchingCustomFiles();
+    reuseEnabled = false;
+    lifecycleVerified = false;
+    verifiedImage = nullptr;
+    appearanceThread = 0;
+    Log("appearance.stopped");
+    if (logFile != INVALID_HANDLE_VALUE) {
+        CloseHandle(logFile);
+        logFile = INVALID_HANDLE_VALUE;
+    }
+
+    InterlockedExchange(&armed, 0);
+    return true;
+}
 } // namespace kivren::appearance
 
 void InstallPainterSceneCache(bool nativeAssetsTest) {

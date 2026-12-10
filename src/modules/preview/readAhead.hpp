@@ -13,6 +13,7 @@ struct Selection {
 bool EnsureWorker();
 void Submit(const Selection& request);
 void CancelReadAhead();
+bool StopReadAhead();
 bool ReadAheadComplete(std::uint64_t id, unsigned& files);
 bool ConfigureReadAhead();
 } // namespace kivren::preview

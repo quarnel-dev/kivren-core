@@ -1,4 +1,5 @@
 #include "engine/dowde/uiBindings.hpp"
+#include "engine/dowde/callbackPatch.hpp"
 #include <windows.h>
 #include <cstdint>
 #include <cstring>
@@ -26,6 +27,7 @@ DWORD uiThread;
 ULONGLONG observeUntil;
 bool drawPending;
 bool expectMain;
+engine::dowde::CallbackPatch timingPatches[6];
 
 bool Watch() {
     return GetCurrentThreadId() == uiThread && GetTickCount64() < observeUntil;
@@ -216,17 +218,36 @@ bool ConnectTiming(BYTE* image) {
     drawScreens = reinterpret_cast<SimpleFn>(slots[5].stock);
     uiThread = GetCurrentThreadId();
 
-    DWORD old, ignore;
-    if (!VirtualProtect(image + 0x1325000, 0x1000, PAGE_READWRITE, &old))
-        return false;
-
-    for (const auto& slot : slots) {
-        InterlockedExchangePointer(reinterpret_cast<void* volatile*>(image + slot.rva),
-                                   reinterpret_cast<void*>(slot.observer));
+    for (std::size_t i = 0; i < sizeof(slots) / sizeof(*slots); ++i) {
+        const auto& slot = slots[i];
+        if (!timingPatches[i].Connect(reinterpret_cast<void* volatile*>(image + slot.rva),
+                                      reinterpret_cast<void*>(slot.stock),
+                                      reinterpret_cast<void*>(slot.observer))) {
+            StopTiming();
+            return false;
+        }
     }
 
-    if (!VirtualProtect(image + 0x1325000, 0x1000, old, &ignore))
-        Log("timing.protect_restore_failed");
+    return true;
+}
+
+bool StopTiming() {
+    if (uiThread && GetCurrentThreadId() != uiThread)
+        return false;
+
+    for (const auto& patch : timingPatches) {
+        if (!patch.Owns())
+            return false;
+    }
+
+    for (auto& patch : timingPatches) {
+        if (!patch.Disconnect())
+            return false;
+    }
+
+    uiThread = 0;
+    observeUntil = 0;
+    drawPending = false;
     return true;
 }
 } // namespace kivren::appearance

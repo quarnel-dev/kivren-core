@@ -7,7 +7,10 @@ namespace kivren::engine::dowde {
 // The thunk is allocated as RW and then made RX; the original page protection
 // is restored immediately. No stock executable or DLL is written to disk.
 bool ConnectCatalogueCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t originalRva,
-                          std::uintptr_t destination, CatalogueLog log) {
+                          std::uintptr_t destination, CatalogueLog log,
+                          CatalogueCallPatch& patch) {
+    if (patch.call)
+        return false;
     const BYTE jump[6] = {0xff, 0x25, 0, 0, 0, 0};
 
     BYTE* call = image + callRva;
@@ -54,8 +57,11 @@ bool ConnectCatalogueCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t or
     std::memcpy(call + 1, &relative, sizeof(relative));
 
     const bool flushed = !!FlushInstructionCache(GetCurrentProcess(), call, 5);
-    if (!flushed)
+    bool reverted = false;
+    if (!flushed) {
         std::memcpy(call + 1, &oldDisplacement, sizeof(oldDisplacement));
+        reverted = !!FlushInstructionCache(GetCurrentProcess(), call, 5);
+    }
 
     DWORD ignore;
     const bool restored = !!VirtualProtect(call, 5, previous, &ignore);
@@ -63,6 +69,61 @@ bool ConnectCatalogueCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t or
     if (!restored)
         log("protection_restore_failed", 0, 0);
 
+    if (reverted) {
+        VirtualFree(thunk, 0, MEM_RELEASE);
+        return false;
+    }
+
+    // If both flushes failed, keep the relay alive and record the uncertain site.
+    // Unloading must not proceed until this site is proven to be stock.
+    patch = {call, thunk, oldDisplacement, relative};
+    if (!flushed)
+        log("call_flush_uncertain", 0, 0);
+
     return flushed;
+}
+
+bool OwnsCatalogueCall(const CatalogueCallPatch& patch) {
+    if (!patch.call || patch.call[0] != 0xe8)
+        return false;
+
+    std::int32_t displacement{};
+    std::memcpy(&displacement, patch.call + 1, sizeof(displacement));
+    return displacement == patch.installed;
+}
+
+bool DisconnectCatalogueCall(CatalogueCallPatch& patch, CatalogueLog log) {
+    if (!patch.call)
+        return true;
+
+    if (!OwnsCatalogueCall(patch)) {
+        log("call_ownership_lost", 0, 0);
+        return false;
+    }
+
+    DWORD previous;
+    if (!VirtualProtect(patch.call, 5, PAGE_EXECUTE_READWRITE, &previous))
+        return false;
+
+    std::memcpy(patch.call + 1, &patch.stock, sizeof(patch.stock));
+    const bool flushed = !!FlushInstructionCache(GetCurrentProcess(), patch.call, 5);
+    if (!flushed) {
+        std::memcpy(patch.call + 1, &patch.installed, sizeof(patch.installed));
+        if (!FlushInstructionCache(GetCurrentProcess(), patch.call, 5))
+            log("call_rollback_uncertain", 0, 0);
+    }
+
+    DWORD ignore;
+    if (!VirtualProtect(patch.call, 5, previous, &ignore))
+        log("protection_restore_failed", 0, 0);
+
+    if (!flushed)
+        return false;
+
+    if (!VirtualFree(patch.thunk, 0, MEM_RELEASE))
+        log("call_relay_release_failed", 0, 0);
+
+    patch = {};
+    return true;
 }
 } // namespace kivren::engine::dowde

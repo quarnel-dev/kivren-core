@@ -5,6 +5,8 @@
 #include <cstring>
 #include "core/logFiles.hpp"
 #include "engine/dowde/previewBindings.hpp"
+#include "engine/dowde/callbackPatch.hpp"
+#include "engine/dowde/catalogueBindings.hpp"
 #include "engine/dowde/buildCheck.hpp"
 #include "modules/preview/reveal.hpp"
 #include "modules/preview/readAhead.hpp"
@@ -31,6 +33,13 @@ PaintFn stockPaint;
 namespace {
 
 bool installed;
+engine::dowde::CallbackPatch drawPatch, activatePatch;
+engine::dowde::CatalogueCallPatch previewPatches[3];
+
+void PatchLog(const char* line, std::size_t, unsigned long long) {
+    Log(line);
+    Log("\r\n");
+}
 HANDLE logFile = INVALID_HANDLE_VALUE;
 
 template <class T> T Get(HMODULE mod, const char* name) {
@@ -60,84 +69,26 @@ bool IsPainter(const char* name) {
 namespace {
 
 bool ConnectPreview(BYTE* game) {
+    // Two selection call sites and the paint call inside stock preview application.
     constexpr std::uintptr_t points[]{0xC79BA4, 0xC7D683, 0xC41BBE};
     constexpr std::uintptr_t targets[]{0xC41BF0, 0xC41BF0, 0xC409C0};
-    constexpr BYTE jump[]{0xff, 0x25, 0, 0, 0, 0};
-
-    std::int32_t old[3]{}, replacement[3]{};
-    for (unsigned i = 0; i < 3; ++i) {
-        auto* at = game + points[i];
-        if (*at != 0xe8)
-            return false;
-
-        std::memcpy(&old[i], at + 1, 4);
-        if (static_cast<std::int64_t>(points[i]) + 5 + old[i] !=
-            static_cast<std::int64_t>(targets[i]))
-            return false;
-    }
-
-    auto base = reinterpret_cast<std::uintptr_t>(game);
-    BYTE* relay = nullptr;
-    for (std::uintptr_t distance = 0x2000000; distance < 0xa000000; distance += 0x10000) {
-        relay = static_cast<BYTE*>(VirtualAlloc(reinterpret_cast<void*>(base + distance), 4096,
-                                                MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
-        if (relay)
-            break;
-    }
-
-    if (!relay)
-        return false;
-
-    const auto callback = reinterpret_cast<std::uintptr_t>(&QueueApply);
-    std::memcpy(relay, jump, 6);
-    std::memcpy(relay + 6, &callback, 8);
-
-    const auto paintCallback = reinterpret_cast<std::uintptr_t>(&SplitPaint);
-    std::memcpy(relay + 32, jump, 6);
-    std::memcpy(relay + 38, &paintCallback, 8);
-
-    DWORD previous{};
-    if (!VirtualProtect(relay, 4096, PAGE_EXECUTE_READ, &previous) ||
-        !FlushInstructionCache(GetCurrentProcess(), relay, 46)) {
-        VirtualFree(relay, 0, MEM_RELEASE);
-        return false;
-    }
-
-    DWORD protections[3]{}, restore{};
-    for (unsigned i = 0; i < 3; ++i) {
-        if (!VirtualProtect(game + points[i], 5, PAGE_EXECUTE_READWRITE, &protections[i])) {
-            for (unsigned j = 0; j < i; ++j)
-                VirtualProtect(game + points[j], 5, protections[j], &restore);
-            VirtualFree(relay, 0, MEM_RELEASE);
-            return false;
-        }
-        replacement[i] = static_cast<std::int32_t>(
-            reinterpret_cast<std::uintptr_t>(relay + (i == 2 ? 32 : 0)) - (base + points[i] + 5));
-    }
+    const std::uintptr_t hooks[]{reinterpret_cast<std::uintptr_t>(&QueueApply),
+                                 reinterpret_cast<std::uintptr_t>(&QueueApply),
+                                 reinterpret_cast<std::uintptr_t>(&SplitPaint)};
 
     originalApply = reinterpret_cast<ApplyFn>(game + targets[0]);
     stockPaint = reinterpret_cast<PaintFn>(game + targets[2]);
-    for (unsigned i = 0; i < 3; ++i)
-        std::memcpy(game + points[i] + 1, &replacement[i], 4);
+    for (unsigned i = 0; i < 3; ++i) {
+        if (!engine::dowde::ConnectCatalogueCall(game, points[i], targets[i], hooks[i],
+                                                &PatchLog, previewPatches[i])) {
+            for (auto& patch : previewPatches)
+                engine::dowde::DisconnectCatalogueCall(patch, &PatchLog);
 
-    bool ok = true;
-    for (unsigned i = 0; i < 3; ++i)
-        if (!FlushInstructionCache(GetCurrentProcess(), game + points[i], 5))
-            ok = false;
-    if (!ok) {
-        for (unsigned i = 0; i < 3; ++i) {
-            std::memcpy(game + points[i] + 1, &old[i], 4);
-            FlushInstructionCache(GetCurrentProcess(), game + points[i], 5);
+            return false;
         }
-        originalApply = nullptr;
-        stockPaint = nullptr;
     }
 
-    for (unsigned i = 0; i < 3; ++i)
-        VirtualProtect(game + points[i], 5, protections[i], &restore);
-    if (!ok)
-        VirtualFree(relay, 0, MEM_RELEASE);
-    return ok;
+    return true;
 }
 
 bool IsThisLaunch() {
@@ -214,40 +165,54 @@ void Arm() {
         return;
     }
     // A mod scan releases its temporary handle even when this test is selected.
-    // Keep callbacks mapped for the lifetime of the selected offline process.
-    HMODULE retained{};
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                            reinterpret_cast<LPCWSTR>(&Draw), &retained)) {
-        Log("Could not retain spinner module; static fallback\r\n");
-        return;
-    }
-    Log("Spinner module retained\r\n");
     // Exclusive to the test process. Forward normally unless both slots match.
     owner = GetCurrentThreadId();
-    auto patch = [](void* volatile* slot, void* expected, void* replacement) {
-        DWORD old{};
-        if (!VirtualProtect(const_cast<void**>(slot), sizeof(void*), PAGE_READWRITE, &old))
-            return false;
-
-        auto* prior = InterlockedCompareExchangePointer(slot, replacement, expected);
-        DWORD restore{};
-        VirtualProtect(const_cast<void**>(slot), sizeof(void*), old, &restore);
-        return prior == expected;
-    };
-    if (!patch(activateSlot, reinterpret_cast<void*>(activateStock),
-               reinterpret_cast<void*>(&Activate))) {
+    if (!activatePatch.Connect(activateSlot, reinterpret_cast<void*>(activateStock),
+                               reinterpret_cast<void*>(&Activate))) {
         Log("Activate slot unavailable; static fallback\r\n");
         return;
     }
 
-    installed = patch(drawSlot, reinterpret_cast<void*>(drawStock), reinterpret_cast<void*>(&Draw));
+    installed = drawPatch.Connect(drawSlot, reinterpret_cast<void*>(drawStock),
+                                  reinterpret_cast<void*>(&Draw));
     if (!installed)
-        patch(activateSlot, reinterpret_cast<void*>(&Activate),
-              reinterpret_cast<void*>(activateStock));
+        activatePatch.Disconnect();
+
     Log(installed && ConnectPreview(game) ? "Selection preview experiment armed\r\n"
                                           : "Stock preview fallback\r\n");
 }
 } // namespace
+
+bool StopPreviewBindings() {
+    if ((owner && GetCurrentThreadId() != owner) || !drawPatch.Owns() || !activatePatch.Owns())
+        return false;
+
+    for (const auto& patch : previewPatches) {
+        if (patch.call && !engine::dowde::OwnsCatalogueCall(patch))
+            return false;
+    }
+
+    if (!ResetFrontendPreview())
+        return false;
+
+    for (auto& patch : previewPatches) {
+        if (!engine::dowde::DisconnectCatalogueCall(patch, &PatchLog))
+            return false;
+    }
+
+    if (!drawPatch.Disconnect() || !activatePatch.Disconnect())
+        return false;
+
+    Log("preview.stopped\r\n");
+    installed = false;
+    owner = 0;
+    if (logFile != INVALID_HANDLE_VALUE) {
+        CloseHandle(logFile);
+        logFile = INVALID_HANDLE_VALUE;
+    }
+
+    return true;
+}
 } // namespace kivren::preview
 
 void InstallPainterPreview() {

@@ -161,6 +161,20 @@ void QueueApply(void* preview, void* scheme) {
     Log(line);
 }
 
+bool ResetFrontendPreview() {
+    if (owner && (GetCurrentThreadId() != owner || inDraw || capturePreview))
+        return false;
+
+    CancelPending();
+    paintPhase = {};
+    captured = {};
+    capturedPaint = false;
+    painterReady = false;
+    overlayShown = false;
+    revealScreen = nullptr;
+    return StopReadAhead();
+}
+
 void Activate(void* mgr, const char* name, int kind) {
     if (GetCurrentThreadId() != owner) {
         activateStock(mgr, name, kind);

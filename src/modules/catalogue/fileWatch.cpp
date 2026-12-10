@@ -20,6 +20,38 @@ struct Watch {
 };
 Watch gameWatch, dataWatch;
 
+bool StopWatch(Watch& w) {
+    if (w.pending) {
+        // Cancellation is only a request. The kernel may still write to OVERLAPPED
+        // and its buffer until completion, so keep both alive until it finishes.
+        if (!CancelIoEx(w.directory, &w.operation) && GetLastError() != ERROR_NOT_FOUND)
+            return false;
+
+        DWORD ignored = 0;
+        if (!GetOverlappedResult(w.directory, &w.operation, &ignored, TRUE) &&
+            GetLastError() != ERROR_OPERATION_ABORTED)
+            return false;
+
+        w.pending = false;
+    }
+
+    if (w.directory != INVALID_HANDLE_VALUE) {
+        if (!CloseHandle(w.directory))
+            return false;
+
+        w.directory = INVALID_HANDLE_VALUE;
+    }
+
+    if (w.event) {
+        if (!CloseHandle(w.event))
+            return false;
+
+        w.event = nullptr;
+    }
+
+    return true;
+}
+
 bool ArmWatch(Watch& w) {
     w.operation = {};
     w.operation.hEvent = w.event;
@@ -95,9 +127,12 @@ Change Poll(Watch& w) {
             return Change::failed;
 
         DWORD used = 0;
+        const bool completed = !!GetOverlappedResult(w.directory, &w.operation, &used, FALSE);
+        if (!completed && GetLastError() == ERROR_IO_INCOMPLETE)
+            return Change::failed;
+
         w.pending = false;
-        if (!GetOverlappedResult(w.directory, &w.operation, &used, FALSE) || !used ||
-            used > sizeof(w.buffer))
+        if (!completed || !used || used > sizeof(w.buffer))
             return Change::failed;
 
         size_t offset = 0;
@@ -143,6 +178,12 @@ bool EnsureWatches() {
     *slash = 0;
     std::memcpy(data + d, relative, sizeof(relative));
     return OpenWatch(gameWatch, game) && OpenWatch(dataWatch, data);
+}
+
+bool StopWatches() {
+    const bool gameStopped = StopWatch(gameWatch);
+    const bool dataStopped = StopWatch(dataWatch);
+    return gameStopped && dataStopped;
 }
 
 bool PollChanges(bool& changed) {

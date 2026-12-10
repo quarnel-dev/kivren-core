@@ -33,6 +33,10 @@ long long MicrosSince(long long before);
 bool Main(const char* label);
 bool ShowingMain(void* manager);
 bool ConnectTiming(BYTE* image);
+bool StopTiming();
+bool PrepareAppearanceShutdown();
+bool StopAppearanceBindings();
+void StopWatchingCustomFiles();
 
 bool ReadAppearance(std::uintptr_t choice, AppearanceKey& key);
 bool SameAppearance(const AppearanceKey& a, const AppearanceKey& b);

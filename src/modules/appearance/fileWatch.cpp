@@ -9,6 +9,16 @@ namespace {
 HANDLE assetWatch[2] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
 }
 bool watchingAssets;
+void StopWatchingCustomFiles() {
+    watchingAssets = false;
+    for (auto& handle : assetWatch) {
+        if (handle != INVALID_HANDLE_VALUE) {
+            FindCloseChangeNotification(handle);
+            handle = INVALID_HANDLE_VALUE;
+        }
+    }
+}
+
 bool WatchCustomFiles() {
     const wchar_t* dirs[] = {L"BADGES", L"BANNERS"};
 
@@ -30,8 +40,7 @@ bool WatchCustomFiles() {
                     FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE);
 
         if (assetWatch[i] == INVALID_HANDLE_VALUE) {
-            while (i)
-                FindCloseChangeNotification(assetWatch[--i]);
+            StopWatchingCustomFiles();
             return false;
         }
     }

@@ -4,6 +4,8 @@
 
 namespace kivren::preview {
 
+bool StopPreviewBindings();
+
 using Unary = void (*)(void*);
 using ActivateFn = void (*)(void*, const char*, int);
 using PtrFn = void* (*)(void*);

@@ -7,4 +7,6 @@ namespace kivren::search {
 bool ResolveSearchUi(BYTE* gameImage, DWORD ownerThread);
 void AttachSearch(void* state);
 void SetSearchArmed(bool enabled);
+bool HasSearchBindings();
+bool ReleaseSearchWidgets();
 } // namespace kivren::search

@@ -14,6 +14,7 @@ namespace {
 HANDLE wake, worker;
 SRWLOCK jobLock = SRWLOCK_INIT;
 Selection newest{};
+bool stopRequested;
 std::uint64_t finished{};
 unsigned finishedFiles{};
 wchar_t overlayRoot[1024], catalogue[1024];
@@ -22,7 +23,7 @@ wchar_t overlayRoot[1024], catalogue[1024];
 constexpr unsigned kReadLimit = 32u * 1024u * 1024u;
 bool IsLatest(std::uint64_t id) {
     AcquireSRWLockShared(&jobLock);
-    const bool current = id == newest.id;
+    const bool current = !stopRequested && id == newest.id;
     ReleaseSRWLockShared(&jobLock);
     return current;
 }
@@ -112,7 +113,11 @@ DWORD WINAPI WarmWorker(void*) {
     while (WaitForSingleObject(wake, INFINITE) == WAIT_OBJECT_0) {
         AcquireSRWLockShared(&jobLock);
         const auto job = newest;
+        const bool stop = stopRequested;
         ReleaseSRWLockShared(&jobLock);
+        if (stop)
+            break;
+
         if (!job.id || job.id == previous || !job.asset[0])
             continue;
         previous = job.id;
@@ -130,6 +135,9 @@ DWORD WINAPI WarmWorker(void*) {
 } // namespace
 
 bool EnsureWorker() {
+    if (stopRequested)
+        return false;
+
     if (worker)
         return true;
 
@@ -160,6 +168,33 @@ void CancelReadAhead() {
     AcquireSRWLockExclusive(&jobLock);
     newest = {};
     ReleaseSRWLockExclusive(&jobLock);
+}
+
+bool StopReadAhead() {
+    if (!worker)
+        return true;
+
+    AcquireSRWLockExclusive(&jobLock);
+    stopRequested = true;
+    newest = {};
+    ReleaseSRWLockExclusive(&jobLock);
+
+    // Cancel is best-effort; wait outside the lock and outside DllMain.
+    // A worker still inside file I/O must keep the DLL mapped.
+    SetEvent(wake);
+    CancelSynchronousIo(worker);
+    constexpr DWORD waitMs = 2000;
+    if (WaitForSingleObject(worker, waitMs) != WAIT_OBJECT_0)
+        return false;
+
+    CloseHandle(worker);
+    CloseHandle(wake);
+    worker = nullptr;
+    wake = nullptr;
+    finished = 0;
+    finishedFiles = 0;
+    stopRequested = false;
+    return true;
 }
 
 bool ReadAheadComplete(std::uint64_t id, unsigned& files) {

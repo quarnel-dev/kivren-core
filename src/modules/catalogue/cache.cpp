@@ -38,6 +38,9 @@ using InterfaceFn = void* (*)();
 
 BYTE* image;
 HMODULE self;
+engine::dowde::CatalogueCallPatch cataloguePatch;
+engine::dowde::CatalogueCallPatch startupPatch;
+engine::dowde::CatalogueCallPatch searchPatch;
 const void* activeModule;
 CatalogueFn makeCatalogue;
 CopyFn copyRecord;
@@ -99,8 +102,7 @@ void ClearCache() {
     cachedVector = nullptr;
 }
 
-// A pinned DLL can outlive the mod that loaded it. Never share a
-// snapshot across module changes, even when the map widget is reused.
+// Never share a snapshot across module changes, even if a widget is reused.
 bool RefreshActiveModule() {
     const auto* selected = engine::dowde::SelectedModule(image, self);
     if (selected != activeModule) {
@@ -338,9 +340,11 @@ void Arm(bool rewired) {
     if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0)
         return;
 
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+    // Runtime owns the removable reference while these callbacks are installed.
+    constexpr DWORD selfFlags = GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    if (!GetModuleHandleExW(selfFlags | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                             reinterpret_cast<LPCWSTR>(&CachedCatalogue), &self)) {
-        Log("pin_failed");
+        Log("module_handle_unavailable");
         return;
     }
 
@@ -353,11 +357,15 @@ void Arm(bool rewired) {
     savedRecords = static_cast<BYTE*>(VirtualAlloc(nullptr, kMaxRecords * kRecordBytes,
                                                    MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
     cacheAllowed = savedRecords && EnsureWatches();
-    if (!cacheAllowed)
+    if (!cacheAllowed) {
         Log("cache_unavailable");
+        if (!StopWatches())
+            Log("watch_stop_failed");
+    }
 
     if (!engine::dowde::ConnectCatalogueCall(image, kCatalogueCall, kCatalogue,
-                                             reinterpret_cast<uintptr_t>(&CachedCatalogue), &Log)) {
+                                             reinterpret_cast<uintptr_t>(&CachedCatalogue),
+                                             &Log, cataloguePatch)) {
         Log("call_not_connected");
         return;
     }
@@ -365,7 +373,7 @@ void Arm(bool rewired) {
     if (cacheAllowed &&
         !engine::dowde::ConnectCatalogueCall(image, kStartupCall, kStartupOriginal,
                                              reinterpret_cast<uintptr_t>(&FinalizeModuleAndPrewarm),
-                                             &Log)) {
+                                             &Log, startupPatch)) {
         if (genericProfile)
             cacheAllowed = false;
         Log("startup_call_not_connected");
@@ -376,7 +384,8 @@ void Arm(bool rewired) {
     bool searchArmed = rewired && search::ResolveSearchUi(image, uiThread);
     if ((cacheAllowed || searchArmed) &&
         !engine::dowde::ConnectCatalogueCall(image, 0xc547ff, 0xcb4b20,
-                                             reinterpret_cast<uintptr_t>(&OpenSearchList), &Log)) {
+                                             reinterpret_cast<uintptr_t>(&OpenSearchList),
+                                             &Log, searchPatch)) {
         searchArmed = false;
         Log("search_call_not_connected");
     }
@@ -386,6 +395,59 @@ void Arm(bool rewired) {
     Log(cacheAllowed ? "armed_cache" : "armed_baseline");
 }
 } // namespace
+
+bool StopMapCatalogue() {
+    if (!armed)
+        return true;
+
+    if ((uiThread && GetCurrentThreadId() != uiThread) || withinCall || initialOfflineRefresh ||
+        search::HasSearchBindings()) {
+        Log("catalogue_stop_unsafe");
+        return false;
+    }
+
+    engine::dowde::CatalogueCallPatch* patches[] = {&searchPatch, &startupPatch, &cataloguePatch};
+    for (const auto* patch : patches) {
+        if (patch->call && !engine::dowde::OwnsCatalogueCall(*patch)) {
+            Log("catalogue_stop_ownership_lost");
+            return false;
+        }
+    }
+
+    // Shut the feature off before touching its entry points. If restoring a
+    // site fails, the caller must keep the DLL loaded; remaining calls go stock.
+    cacheAllowed = false;
+    search::SetSearchArmed(false);
+    for (auto* patch : patches) {
+        if (!engine::dowde::DisconnectCatalogueCall(*patch, &Log))
+            return false;
+    }
+
+    if (!StopWatches()) {
+        Log("watch_stop_failed");
+        return false;
+    }
+
+    ClearCache();
+    if (savedRecords && !VirtualFree(savedRecords, 0, MEM_RELEASE))
+        return false;
+
+    savedRecords = nullptr;
+    activeModule = nullptr;
+    firstClickSeen = false;
+    startupSeen = false;
+    remounted = false;
+    self = nullptr;
+    uiThread = 0;
+    Log("catalogue_stopped");
+    if (logFile != INVALID_HANDLE_VALUE) {
+        CloseHandle(logFile);
+        logFile = INVALID_HANDLE_VALUE;
+    }
+
+    InterlockedExchange(&armed, 0);
+    return true;
+}
 
 bool HasStableTestMount() {
     return GetCurrentThreadId() == uiThread && genericProfile && startupSeen && !remounted;

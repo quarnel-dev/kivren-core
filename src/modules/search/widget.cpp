@@ -376,4 +376,35 @@ void AttachSearch(void* state) {
 void SetSearchArmed(bool enabled) {
     searchArmed = enabled;
 }
+bool ReleaseSearchWidgets() {
+    if (!HasSearchBindings())
+        return true;
+
+    if (GetCurrentThreadId() != uiThread || updatingSearch)
+        return false;
+
+    // These are the same proxy destructors used when the widget changes.
+    // Run before the frontend destroys its widgets and callback subscriptions.
+    if (clearConstructed) {
+        destroyClear(clearProxy);
+        clearConstructed = false;
+    }
+
+    if (editConstructed) {
+        destroyEdit(textProxy);
+        editConstructed = false;
+    }
+
+    searchWidget = nullptr;
+    searchOwner = nullptr;
+    originalRows = 0;
+    queryText[0] = 0;
+    return true;
+}
+
+bool HasSearchBindings() {
+    // The widgets can retain callback tables in this DLL. Disabling future
+    // attachments alone does not remove callbacks already installed.
+    return editConstructed || clearConstructed;
+}
 } // namespace kivren::search
