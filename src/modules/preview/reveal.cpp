@@ -3,9 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <cwchar>
-#include <cstdlib>
-#include <initializer_list>
+#include "engine/dowde/previewBindings.hpp"
 #include "modules/preview/reveal.hpp"
 #include "modules/preview/readAhead.hpp"
 #include "modules/loadingIndicator/spinner.hpp"

@@ -1,11 +1,5 @@
-#include <windows.h>
-#include <cstddef>
-#include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <cwchar>
-#include <cstdlib>
-#include <initializer_list>
 #include "engine/dowde/previewBindings.hpp"
 #include "modules/loadingIndicator/spinner.hpp"
 

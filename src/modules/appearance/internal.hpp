@@ -1,7 +1,6 @@
 #pragma once
 
 #include <windows.h>
-#include <cstddef>
 #include <cstdint>
 
 #include "engine/dowde/layout.hpp"

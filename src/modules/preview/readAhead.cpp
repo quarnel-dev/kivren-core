@@ -1,5 +1,4 @@
 #include <windows.h>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>

@@ -1,8 +1,6 @@
 #pragma once
 
 #include <windows.h>
-#include <cstddef>
-#include <cstdint>
 
 namespace kivren::preview {
 

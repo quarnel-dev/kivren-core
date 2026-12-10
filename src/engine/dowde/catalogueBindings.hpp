@@ -6,8 +6,8 @@
 
 namespace kivren::engine::dowde {
 
-using CatalogueLog = void (*)(const char*, size_t, unsigned long long);
+using CatalogueLog = void (*)(const char*, std::size_t, unsigned long long);
 
-bool ConnectCatalogueCall(BYTE* image, uintptr_t callRva, uintptr_t originalRva,
-                          uintptr_t destination, CatalogueLog log);
+bool ConnectCatalogueCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t originalRva,
+                          std::uintptr_t destination, CatalogueLog log);
 } // namespace kivren::engine::dowde

@@ -3,10 +3,7 @@
 #include <shellapi.h>
 #include <cwchar>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
-#include <cstdlib>
-#include <initializer_list>
 #include "engine/dowde/previewBindings.hpp"
 #include "engine/dowde/buildCheck.hpp"
 #include "modules/preview/reveal.hpp"

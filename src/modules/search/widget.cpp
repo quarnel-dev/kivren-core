@@ -2,13 +2,10 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
-#include <shellapi.h>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include <cstddef>
-#include <initializer_list>
 #include "modules/catalogue/mapList.hpp"
 #include "modules/search/filter.hpp"
 #include "modules/search/widget.hpp"

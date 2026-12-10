@@ -6,8 +6,8 @@ namespace kivren::engine::dowde {
 // Redirect a verified call only, not the global CRC routine or map loader.
 // The thunk is allocated as RW and then made RX; the original page protection
 // is restored immediately. No stock executable or DLL is written to disk.
-bool ConnectCatalogueCall(BYTE* image, uintptr_t callRva, uintptr_t originalRva,
-                          uintptr_t destination, CatalogueLog log) {
+bool ConnectCatalogueCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t originalRva,
+                          std::uintptr_t destination, CatalogueLog log) {
     const BYTE jump[6] = {0xff, 0x25, 0, 0, 0, 0};
 
     BYTE* call = image + callRva;
@@ -20,11 +20,11 @@ bool ConnectCatalogueCall(BYTE* image, uintptr_t callRva, uintptr_t originalRva,
     SYSTEM_INFO si{};
     GetSystemInfo(&si);
 
-    const uintptr_t step = si.dwAllocationGranularity;
-    const auto origin = reinterpret_cast<uintptr_t>(call) & ~(step - 1);
+    const std::uintptr_t step = si.dwAllocationGranularity;
+    const auto origin = reinterpret_cast<std::uintptr_t>(call) & ~(step - 1);
 
     BYTE* thunk = nullptr;
-    for (uintptr_t delta = step; delta < 0x10000000 && !thunk; delta += step)
+    for (std::uintptr_t delta = step; delta < 0x10000000 && !thunk; delta += step)
         thunk = static_cast<BYTE*>(VirtualAlloc(reinterpret_cast<void*>(origin + delta), 4096,
                                                 MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
 
@@ -41,8 +41,8 @@ bool ConnectCatalogueCall(BYTE* image, uintptr_t callRva, uintptr_t originalRva,
         return false;
     }
 
-    const auto diff = static_cast<std::int64_t>(reinterpret_cast<uintptr_t>(thunk)) -
-                      static_cast<std::int64_t>(reinterpret_cast<uintptr_t>(call + 5));
+    const auto diff = static_cast<std::int64_t>(reinterpret_cast<std::uintptr_t>(thunk)) -
+                      static_cast<std::int64_t>(reinterpret_cast<std::uintptr_t>(call + 5));
 
     if (diff < INT32_MIN || diff > INT32_MAX ||
         !VirtualProtect(call, 5, PAGE_EXECUTE_READWRITE, &previous)) {

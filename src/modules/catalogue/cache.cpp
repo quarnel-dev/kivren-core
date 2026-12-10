@@ -6,7 +6,6 @@
 #include <cstring>
 #include <cwchar>
 #include <cstddef>
-#include <initializer_list>
 #include "modules/catalogue/mapList.hpp"
 #include "engine/dowde/catalogueBindings.hpp"
 #include "engine/dowde/selectedModule.hpp"

@@ -1,10 +1,7 @@
 #include <windows.h>
 #include <cstddef>
-#include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <cwchar>
-#include <cstdlib>
 #include <initializer_list>
 #include "modules/catalogue/fileWatch.hpp"
 

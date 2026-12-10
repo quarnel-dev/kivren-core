@@ -1,6 +1,5 @@
 #include <windows.h>
 #include <cstddef>
-#include <cstdint>
 #include <cwchar>
 #include "modules/search/filter.hpp"
 

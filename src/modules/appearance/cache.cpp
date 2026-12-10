@@ -1,11 +1,9 @@
 #include <windows.h>
-#include <shellapi.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include <new>
-#include <initializer_list>
 #include "modules/appearance/internal.hpp"
 #include "modules/catalogue/mapList.hpp"
 
