@@ -15,9 +15,12 @@ loading and optional UI components. DoW: Rewired demonstrates those features.
 
 ## Compatibility
 
-The current build activates its features only with the explicit DoW: Rewired
-launch profile (`-modname DoWRewired`). Adding `DllName = Kivren` to another
-mod's `.module` file is not enough to enable them yet.
+DoW: Rewired enables the full set of current features. On the verified game
+build, a mod that loads Kivren and is launched directly with an explicit
+`-modname` can use the experimental offline Skirmish catalogue cache without
+Rewired assets. The game builds the list on first open; subsequent opens can
+reuse it. Map search and Army Painter integration remain limited to Rewired.
+Switching mods in a running game is not supported by this integration.
 
 ## Roadmap
 

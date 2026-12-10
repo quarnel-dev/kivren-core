@@ -13,9 +13,8 @@ extern "C" void* KivrenGetDllInterface() {
 
     auto* result = get ? get() : nullptr;
 
-    if (result && kivren::core::ConfigureRewired()) {
-        kivren::core::InstallFeatures();
-    }
+    if (result)
+        kivren::core::InstallFeatures(kivren::core::ReadLaunchProfile());
 
     return result;
 }

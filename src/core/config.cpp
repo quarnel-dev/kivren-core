@@ -6,29 +6,51 @@
 
 namespace kivren::core {
 
-// Enable the current release profile only for one explicit -modname DoWRewired argument.
-// The profile also supplies the asset index and log paths used by the feature installers.
-bool ConfigureRewired() {
+namespace {
+
+bool IsModuleName(const wchar_t* name) {
+    constexpr size_t maxLength = 128;
+    size_t length = 0;
+
+    // Accept a single module name, not a path or a second launch option.
+    for (; length < maxLength && name[length]; ++length) {
+        const wchar_t c = name[length];
+        const bool alphanumeric = (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
+                                  (c >= L'0' && c <= L'9');
+        if (!alphanumeric && !(length && (c == L'_' || c == L'-' || c == L'.')))
+            return false;
+    }
+
+    return length > 0 && length < maxLength && name[length - 1] != L'.';
+}
+} // namespace
+
+LaunchProfile ReadLaunchProfile() {
     int argc = 0;
     auto* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!argv)
-        return false;
+        return LaunchProfile::none;
 
-    bool matched = false;
+    LaunchProfile profile = LaunchProfile::none;
     for (int i = 1; i < argc; ++i) {
         if (_wcsicmp(argv[i], L"-modname"))
             continue;
-        if (matched || i + 1 == argc || _wcsicmp(argv[i + 1], L"DoWRewired")) {
-            matched = false;
+
+        if (profile != LaunchProfile::none || i + 1 == argc || !IsModuleName(argv[i + 1])) {
+            profile = LaunchProfile::none;
             break;
         }
-        matched = true;
-        ++i;
+
+        profile = _wcsicmp(argv[++i], L"DoWRewired") == 0 ? LaunchProfile::rewired
+                                                        : LaunchProfile::otherMod;
     }
 
     LocalFree(argv);
-    if (!matched)
-        return false;
+    return profile;
+}
+
+// Only the bundled Rewired painter uses these asset and log paths.
+bool ConfigureRewired() {
 
     // Sizes are buffer capacities in wchar_t, including the terminator. The larger
     // buffers leave room to append mod-relative paths; oversized values leave stock behavior.
@@ -51,8 +73,7 @@ bool ConfigureRewired() {
     if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY))
         return false;
 
-    return SetEnvironmentVariableW(L"KIVREN_COMBINED_SEARCH", L"prewarm-offline") &&
-           SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_ROOT", overlay) &&
+    return SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_ROOT", overlay) &&
            SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_INDEX", index) &&
            SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_LOG", previewLog) &&
            SetEnvironmentVariableW(L"KIVREN_PAINTER_TRACE_LOG", sceneLog) &&
