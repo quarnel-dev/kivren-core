@@ -1,9 +1,9 @@
 #include "engine/dowde/uiBindings.hpp"
 #include <windows.h>
 #include <shellapi.h>
-#include <cwchar>
 #include <cstdint>
 #include <cstring>
+#include "core/logFiles.hpp"
 #include "engine/dowde/previewBindings.hpp"
 #include "engine/dowde/buildCheck.hpp"
 #include "modules/preview/reveal.hpp"
@@ -162,13 +162,10 @@ void Arm() {
     if (!IsThisLaunch())
         return;
 
-    wchar_t file[1024]{};
-    const auto n = GetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_LOG", file, 1024);
-    if (installed || !n || n >= 1024)
+    if (installed)
         return;
 
-    logFile = CreateFileW(file, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                          OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    logFile = kivren::core::OpenDiagnosticLog(L"PainterPreview.log");
     auto* game = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
     auto ui = GetModuleHandleW(L"UserInterface.dll");
     if (!engine::dowde::Matches(game, 0x6B112A2B, 0x18ED000) ||

@@ -6,6 +6,7 @@ $src = Join-Path $root 'src'
 $out = Join-Path $root 'build'
 $sources = @(
     'core\config.cpp'
+    'core\logFiles.cpp'
     'core\runtime.cpp'
     'main.cpp'
     'engine\dowde\buildCheck.cpp'

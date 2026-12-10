@@ -55,7 +55,7 @@ LaunchProfile ReadLaunchProfile() {
     return profile;
 }
 
-// Only the bundled Rewired painter uses these asset and log paths.
+// Only the bundled Rewired painter uses these asset paths.
 bool ConfigureRewired() {
 
     // Sizes are buffer capacities in wchar_t, including the terminator. The larger
@@ -65,14 +65,12 @@ bool ConfigureRewired() {
     if (!len || len >= 768)
         return false;
 
-    wchar_t root[1024]{}, overlay[1024]{}, index[1024]{}, sceneLog[1024]{}, previewLog[1024]{};
+    wchar_t root[1024]{}, overlay[1024]{}, index[1024]{};
     const auto good = [](int length) { return length > 0 && length < 1024; };
     if (!good(std::swprintf(root, 1024, L"%ls\\Relic Entertainment\\Dawn of War\\Mods\\DoWRewired",
                             appData)) ||
         !good(std::swprintf(overlay, 1024, L"%ls\\Mod\\Data", root)) ||
-        !good(std::swprintf(index, 1024, L"%ls\\PainterAssets.tsv", root)) ||
-        !good(std::swprintf(sceneLog, 1024, L"%ls\\PainterScene.log", root)) ||
-        !good(std::swprintf(previewLog, 1024, L"%ls\\PainterPreview.log", root)))
+        !good(std::swprintf(index, 1024, L"%ls\\PainterAssets.tsv", root)))
         return false;
 
     const auto attrs = GetFileAttributesW(index);
@@ -81,8 +79,6 @@ bool ConfigureRewired() {
 
     return SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_ROOT", overlay) &&
            SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_INDEX", index) &&
-           SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_LOG", previewLog) &&
-           SetEnvironmentVariableW(L"KIVREN_PAINTER_TRACE_LOG", sceneLog) &&
            SetEnvironmentVariableW(L"KIVREN_PAINTER_REUSE", L"1") &&
            SetEnvironmentVariableW(L"KIVREN_PAINTER_ALL", L"1");
 }

@@ -37,6 +37,12 @@ Returning to a previously displayed race with the same model and scheme can
 skip repainting. This does not preload a new model: the first visit to a
 race still uses the stock model path. The opt-in is for testing only.
 
+## Diagnostics
+
+Logs are written directly to `.kivren/` beside the game executable. If that
+location is not writable, Kivren tries `%LOCALAPPDATA%/Kivren/`. If neither
+location is writable, features continue without file logging.
+
 ## Roadmap
 
 - **Mod compatibility:** Let other mods opt in with `DllName = Kivren` without

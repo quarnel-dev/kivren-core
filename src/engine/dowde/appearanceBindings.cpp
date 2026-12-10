@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <cwchar>
 #include <initializer_list>
+#include "core/logFiles.hpp"
 #include "modules/appearance/internal.hpp"
 std::uintptr_t SpinnerDrawHook();
 std::uintptr_t SpinnerActivateHook();
@@ -108,30 +108,15 @@ bool IsLabLaunch() {
     return ok;
 }
 
-bool OpenLog(bool nativeTest) {
-    wchar_t path[1024]{};
-    if (nativeTest) {
-        constexpr wchar_t leaf[] = L"Kivren-test-painter.log";
-        const auto length = GetTempPathW(1024, path);
-        if (!length || length >= 1024 || length + sizeof leaf / sizeof(wchar_t) > 1024) {
-            return false;
-        }
-        std::wmemcpy(path + length, leaf, sizeof leaf / sizeof(wchar_t));
-    } else {
-        const auto length = GetEnvironmentVariableW(L"KIVREN_PAINTER_TRACE_LOG", path, 1024);
-        if (!length || length >= 1024) {
-            return false;
-        }
-    }
-
+bool InitTiming(bool nativeTest) {
     if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0 ||
         !QueryPerformanceCounter(&epoch)) {
         return false;
     }
 
-    logFile = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                          OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    return logFile != INVALID_HANDLE_VALUE;
+    const auto* name = nativeTest ? L"Kivren-test-painter.log" : L"PainterScene.log";
+    logFile = core::OpenDiagnosticLog(name);
+    return true;
 }
 struct Point {
     std::uintptr_t at, original, observer;
@@ -263,7 +248,7 @@ void Arm(bool nativeTest) {
                                    0x00, 0xBA, 0xF0, 0x00, 0x00, 0x00};
 
     if ((!nativeTest && !IsLabLaunch()) || InterlockedCompareExchange(&armed, 1, 0) ||
-        !OpenLog(nativeTest)) {
+        !InitTiming(nativeTest)) {
         return;
     }
 

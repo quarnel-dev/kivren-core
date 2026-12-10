@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <cwchar>
 #include <cstddef>
+#include "core/logFiles.hpp"
 #include "modules/catalogue/mapList.hpp"
 #include "engine/dowde/catalogueBindings.hpp"
 #include "engine/dowde/selectedModule.hpp"
@@ -113,19 +113,9 @@ bool RefreshActiveModule() {
     return selected != nullptr;
 }
 
-bool OpenLog(bool rewired) {
-    const wchar_t* leaf = rewired ? L"DoWRewired-catalogue.csv" : L"Kivren-catalogue.csv";
-    const auto leafLength = std::wcslen(leaf) + 1;
-
-    wchar_t file[MAX_PATH]{};
-    const DWORD n = GetTempPathW(MAX_PATH, file);
-    if (!n || n >= MAX_PATH || leafLength > MAX_PATH - n)
-        return false;
-
-    std::memcpy(file + n, leaf, leafLength * sizeof(*leaf));
-    logFile = CreateFileW(file, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                          OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    return logFile != INVALID_HANDLE_VALUE;
+void OpenLog(bool rewired) {
+    const auto* name = rewired ? L"DoWRewired-catalogue.csv" : L"Kivren-catalogue.csv";
+    logFile = core::OpenDiagnosticLog(name);
 }
 
 // The same list widget is shared. Only the exact offline main-menu call chain
