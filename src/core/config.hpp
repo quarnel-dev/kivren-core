@@ -6,6 +6,7 @@ enum class LaunchProfile {
     none,
     rewired,
     otherMod,
+    catalogueTest,
 };
 
 LaunchProfile ReadLaunchProfile();

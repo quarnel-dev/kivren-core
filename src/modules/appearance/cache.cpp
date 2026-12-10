@@ -7,6 +7,7 @@
 #include <new>
 #include <initializer_list>
 #include "modules/appearance/internal.hpp"
+#include "modules/catalogue/mapList.hpp"
 
 namespace kivren::appearance {
 
@@ -25,6 +26,8 @@ struct CachedLook {
 // 16 bounds retained inactive entries. The currently visible look is tracked
 // separately and remains owned by the game scene.
 constexpr unsigned kMaxLooks = 16;
+// Outside Rewired the experiment retains at most one non-active appearance.
+constexpr unsigned kNativeTestMaxLooks = 1;
 struct InactiveLooks {
     CachedLook entries[kMaxLooks]{};
 };
@@ -121,7 +124,9 @@ CachedLook* SlotFor(const char* race, bool create) {
         return nullptr;
 
     CachedLook* free{};
-    for (auto& entry : inactive->entries) {
+    const auto limit = nativeRetainTest ? kNativeTestMaxLooks : kMaxLooks;
+    for (unsigned index = 0; index < limit; ++index) {
+        auto& entry = inactive->entries[index];
         if (entry.identity.choice && std::strcmp(entry.key.race, race) == 0)
             return &entry;
 
@@ -200,7 +205,8 @@ void OnAppearanceSeed(void* scene, const wchar_t* name) {
     applyAppearance(scene, name);
     const auto elapsed = MicrosSince(start);
     SceneIdentity now{};
-    if (lifecycleVerified && AssetCheck() && ReadSceneState(scene, now))
+    if (lifecycleVerified && (!nativeAssetsTest || catalogue::HasStableTestMount()) &&
+        AssetCheck() && ReadSceneState(scene, now))
         ReadLook(now, startupSeed);
     Log("appearance.seed", scene, startupSeed.key.race, elapsed);
 }
@@ -208,6 +214,20 @@ void OnAppearanceSeed(void* scene, const wchar_t* name) {
 // On Back, skip duplicate paint for an exact live match, or move a compatible
 // inactive appearance back into the scene. When identity or ownership cannot
 // be proven, let the stock function apply the requested look.
+// The compatibility probe only borrows a snapshot. Changed appearances and
+// new actors always go through stock; no inactive objects are moved or retained.
+bool CanReuseNativeLook(const SceneIdentity& current, const wchar_t* name) {
+    if (!active.identity.choice || active.identity.revision != current.revision ||
+        !SameActor(active.identity, current) || active.identity.choice != current.choice ||
+        active.identity.banner != current.banner) {
+        return false;
+    }
+
+    AppearanceKey live{}, request{};
+    return ReadAppearance(current.choice, live) && SameAppearance(active.key, live) &&
+           FetchRequestedKey(current, name, request) && SameAppearance(live, request);
+}
+
 void OnAppearanceBack(void* scene, const wchar_t* name) {
     if (GetCurrentThreadId() != appearanceThread) {
         applyAppearance(scene, name);
@@ -217,12 +237,37 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
     const auto start = Stamp();
     ForgetSeed();
     SceneIdentity current{};
-    const bool eligible = lifecycleVerified && reuseEnabled && frontEndEligible && AssetCheck() &&
-                          ReadScene(scene, current);
+    const bool sameMount = !nativeAssetsTest || catalogue::HasStableTestMount();
+    const bool eligible = sameMount && lifecycleVerified && reuseEnabled && frontEndEligible &&
+                          AssetCheck() && ReadScene(scene, current);
+    if (nativeAssetsTest && (!nativeRetainTest || !sameMount)) {
+        if (inactive && !sameMount) {
+            ClearLooks("test profile changed");
+        }
+        if (sameMount && eligible && CanReuseNativeLook(current, name)) {
+            Log("cache.native.hit", scene, active.key.race, MicrosSince(start));
+            return;
+        }
+
+        const auto stockStart = Stamp();
+        applyAppearance(scene, name);
+        if (sameMount) {
+            CaptureLook(scene);
+        } else {
+            active = {};
+        }
+        Log("cache.native.stock", scene, active.key.race, MicrosSince(stockStart));
+        return;
+    }
+
     if (eligible && (active.identity.choice || inactive)) {
         AppearanceKey request{};
         const bool gotRequest = FetchRequestedKey(current, name, request);
-        if (gotRequest && SameActor(active.identity, current) &&
+        AppearanceKey live{};
+        const bool exactLive = !nativeRetainTest ||
+            (ReadAppearance(current.choice, live) && SameAppearance(active.key, live));
+        if (gotRequest && exactLive && SameActor(active.identity, current) &&
+            (!nativeRetainTest || active.identity.revision == current.revision) &&
             current.choice == active.identity.choice && current.banner == active.identity.banner &&
             SameAppearance(active.key, request)) {
             Log("cache.hit.active", scene, request.race, MicrosSince(start));
@@ -232,7 +277,11 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
         auto* slots = (gotRequest ? WritablePair(current) : nullptr);
         auto* cached = gotRequest ? SlotFor(request.race, false) : nullptr;
         CachedLook next{};
-        if (cached && slots && SameActor(cached->identity, current) &&
+        AppearanceKey retained{};
+        const bool retainedMatches = !nativeRetainTest ||
+            (cached && ReadAppearance(cached->identity.choice, retained) &&
+             SameAppearance(cached->key, retained));
+        if (cached && slots && retainedMatches && SameActor(cached->identity, current) &&
             cached->identity.choice != current.choice &&
             (!cached->identity.banner || cached->identity.banner != current.banner) &&
             SameAppearance(cached->key, request)) {
@@ -240,7 +289,7 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
             *cached = {}; // Move, never duplicate ownership.
         }
 
-        if (slots && active.identity.choice == current.choice &&
+        if (slots && exactLive && active.identity.choice == current.choice &&
             active.identity.banner == current.banner &&
             std::strcmp(active.key.race, request.race) != 0 &&
             ActorStillInScene(active.identity, current)) {

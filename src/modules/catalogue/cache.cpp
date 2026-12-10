@@ -49,6 +49,7 @@ bool startupSeen;
 bool firstClickSeen;
 bool initialOfflineRefresh;
 bool cacheAllowed;
+bool remounted;
 void* cachedManager;
 void* cachedVector;
 BYTE* savedRecords;
@@ -234,10 +235,13 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     using FinalizeFn = void (*)(void*);
     // Do not carry records across a second mount. Clear the snapshot and
     // leave future catalogue calls on the stock path.
-    if (genericProfile && startupSeen && GetCurrentThreadId() == uiThread && cacheAllowed) {
-        ClearCache();
-        cacheAllowed = false;
-        Log("profile_remount");
+    if (genericProfile && startupSeen && GetCurrentThreadId() == uiThread) {
+        remounted = true;
+        if (cacheAllowed) {
+            ClearCache();
+            cacheAllowed = false;
+            Log("profile_remount");
+        }
     }
 
     reinterpret_cast<FinalizeFn>(image + kStartupOriginal)(context);
@@ -374,6 +378,10 @@ void Arm(bool rewired) {
     Log(cacheAllowed ? "armed_cache" : "armed_baseline");
 }
 } // namespace
+
+bool HasStableTestMount() {
+    return GetCurrentThreadId() == uiThread && genericProfile && startupSeen && !remounted;
+}
 
 void CopyRecord(void* dest, const void* src) {
     copyRecord(dest, src);

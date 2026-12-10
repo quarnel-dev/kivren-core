@@ -3,7 +3,7 @@
 
 void InstallMapSearchAndCache(bool rewired);
 void InstallPainterPreview();
-void InstallPainterSceneCache();
+void InstallPainterSceneCache(bool nativeAssetsTest);
 
 namespace kivren::core {
 
@@ -16,7 +16,9 @@ void InstallFeatures(LaunchProfile profile) {
 
     if (rewired && ConfigureRewired()) {
         InstallPainterPreview();
-        InstallPainterSceneCache();
+        InstallPainterSceneCache(false);
+    } else if (profile == LaunchProfile::catalogueTest) {
+        InstallPainterSceneCache(true);
     }
 }
 } // namespace kivren::core

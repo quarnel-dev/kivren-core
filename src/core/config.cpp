@@ -41,8 +41,14 @@ LaunchProfile ReadLaunchProfile() {
             break;
         }
 
-        profile = _wcsicmp(argv[++i], L"DoWRewired") == 0 ? LaunchProfile::rewired
-                                                        : LaunchProfile::otherMod;
+        const auto* name = argv[++i];
+        if (!_wcsicmp(name, L"DoWRewired")) {
+            profile = LaunchProfile::rewired;
+        } else if (!_wcsicmp(name, L"KivrenCatalogueTest")) {
+            profile = LaunchProfile::catalogueTest;
+        } else {
+            profile = LaunchProfile::otherMod;
+        }
     }
 
     LocalFree(argv);

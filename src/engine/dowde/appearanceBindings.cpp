@@ -20,6 +20,8 @@ ApplyFn applyAppearance;
 ManagerFn schemeManager;
 LoadSchemeFn loadScheme;
 bool reuseEnabled;
+bool nativeAssetsTest;
+bool nativeRetainTest;
 DWORD appearanceThread;
 bool lifecycleVerified;
 void Log(const char* event, const void* ptr, const char* model, long long elapsed) {
@@ -107,12 +109,26 @@ bool IsLabLaunch() {
     return ok;
 }
 
-bool OpenLog() {
+bool OpenLog(bool nativeTest) {
     wchar_t path[1024]{};
-    const auto size = GetEnvironmentVariableW(L"KIVREN_PAINTER_TRACE_LOG", path, 1024);
-    if (size == 0 || size >= 1024 || !QueryPerformanceFrequency(&frequency) ||
-        frequency.QuadPart <= 0 || !QueryPerformanceCounter(&epoch))
+    if (nativeTest) {
+        constexpr wchar_t leaf[] = L"Kivren-test-painter.log";
+        const auto length = GetTempPathW(1024, path);
+        if (!length || length >= 1024 || length + sizeof leaf / sizeof(wchar_t) > 1024) {
+            return false;
+        }
+        std::wmemcpy(path + length, leaf, sizeof leaf / sizeof(wchar_t));
+    } else {
+        const auto length = GetEnvironmentVariableW(L"KIVREN_PAINTER_TRACE_LOG", path, 1024);
+        if (!length || length >= 1024) {
+            return false;
+        }
+    }
+
+    if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0 ||
+        !QueryPerformanceCounter(&epoch)) {
         return false;
+    }
 
     logFile = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                           OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -241,16 +257,24 @@ bool ConnectAppearance(BYTE* image) {
     return RedirectCalls(image, calls, sizeof calls / sizeof calls[0]);
 }
 
-void Arm() {
+void Arm(bool nativeTest) {
     constexpr BYTE build[] = {0x40, 0x53, 0x55, 0x56, 0x57, 0x41, 0x56,
                               0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B, 0xF9};
     constexpr BYTE dropCaller[] = {0x48, 0x8B, 0xCB, 0xE8, 0x9E, 0xA6, 0x1B,
                                    0x00, 0xBA, 0xF0, 0x00, 0x00, 0x00};
 
-    if (!IsLabLaunch() || InterlockedCompareExchange(&armed, 1, 0) || !OpenLog())
+    if ((!nativeTest && !IsLabLaunch()) || InterlockedCompareExchange(&armed, 1, 0) ||
+        !OpenLog(nativeTest)) {
         return;
+    }
 
-    Log("session");
+    nativeAssetsTest = nativeTest;
+    // Keep ownership-changing experiments opt-in and confined to the separate test profile.
+    wchar_t retainTest[4]{};
+    nativeRetainTest = nativeTest &&
+        GetEnvironmentVariableW(L"KIVREN_TEST_RETAIN_LOOKS", retainTest, 4) == 1 &&
+        retainTest[0] == L'1';
+    Log(nativeRetainTest ? "session.native_retain" : nativeTest ? "session.native" : "session");
 
     auto* image = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
     if (!image)
@@ -291,22 +315,25 @@ void Arm() {
 
     wchar_t mode[4]{};
     reuseEnabled =
-        GetEnvironmentVariableW(L"KIVREN_PAINTER_REUSE", mode, 4) == 1 && mode[0] == L'1';
+        nativeTest || (GetEnvironmentVariableW(L"KIVREN_PAINTER_REUSE", mode, 4) == 1 &&
+                       mode[0] == L'1');
 
     wchar_t allMode[4]{};
     const bool allRequested =
-        GetEnvironmentVariableW(L"KIVREN_PAINTER_ALL", allMode, 4) == 1 && allMode[0] == L'1';
+        nativeTest || (GetEnvironmentVariableW(L"KIVREN_PAINTER_ALL", allMode, 4) == 1 &&
+                       allMode[0] == L'1');
 
     if (allRequested && lifecycleVerified && reuseEnabled) {
         watchingAssets = WatchCustomFiles();
         Log(ConnectAppearance(image) ? "cache.armed" : "cache.not_armed", nullptr,
-            watchingAssets ? "all races; custom assets watched"
-                           : "asset watch unavailable; stock only");
+            !watchingAssets ? "asset watch unavailable; stock only"
+            : nativeTest    ? "live look only; no custom UI or asset index"
+                            : "all races; custom assets watched");
     }
 }
 } // namespace
 } // namespace kivren::appearance
 
-void InstallPainterSceneCache() {
-    kivren::appearance::Arm();
+void InstallPainterSceneCache(bool nativeAssetsTest) {
+    kivren::appearance::Arm(nativeAssetsTest);
 }

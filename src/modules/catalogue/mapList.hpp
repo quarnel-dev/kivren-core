@@ -12,4 +12,5 @@ bool Count(const EngineVector&, size_t&);
 void Log(const char* event, size_t count = 0, unsigned long long us = 0);
 void CopyRecord(void* dest, const void* src);
 void DestroyRecord(void* record);
+bool HasStableTestMount();
 } // namespace kivren::catalogue

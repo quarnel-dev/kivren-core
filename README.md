@@ -19,8 +19,20 @@ DoW: Rewired enables the full set of current features. On the verified game
 build, a mod that loads Kivren and is launched directly with an explicit
 `-modname` can use the experimental offline Skirmish catalogue cache without
 Rewired assets. The game builds the list on first open; subsequent opens can
-reuse it. Map search and Army Painter integration remain limited to Rewired.
-Switching mods in a running game is not supported by this integration.
+reuse it. Switching mods in a running game is not supported by this integration.
+
+Map search, the spinner, preview read-ahead, and the multi-race appearance
+cache remain Rewired features. A separate Ultimate Apocalypse test profile
+also reuses an unchanged appearance on Back with the mod's own UI and assets,
+without a `PainterAssets.tsv` file. After a race change or when the appearance
+cannot be matched, the game loads the model and colors as usual. This test
+does not enable the Army Painter optimization for other mods by default.
+
+The same test profile can opt into retaining one previous commander
+appearance per scene with `KIVREN_TEST_RETAIN_LOOKS=1` for that launch.
+Returning to a previously displayed race with the same model and scheme can
+skip repainting. This does not preload a new model: the first visit to a
+race still uses the stock model path. The opt-in is for testing only.
 
 ## Roadmap
 
