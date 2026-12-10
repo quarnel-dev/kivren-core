@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cwchar>
 #include <cstddef>
+#include "engine/dowde/buildCheck.hpp"
 #include "modules/catalogue/mapList.hpp"
 #include "modules/search/filter.hpp"
 #include "modules/search/widget.hpp"
@@ -259,7 +260,8 @@ bool ResolveSearchUi(BYTE* gameImage, DWORD ownerThread) {
     image = gameImage;
     uiThread = ownerThread;
     uiImage = reinterpret_cast<BYTE*>(GetModuleHandleW(L"UserInterface.dll"));
-    if (!uiImage)
+    // The edit callback and widget lookup must match the verified UI build.
+    if (!engine::dowde::Matches(uiImage, 0x6B112A76, 0x230000))
         return false;
 
     const BYTE* lookup = uiImage + 0x4f93;
@@ -303,7 +305,7 @@ bool ResolveSearchUi(BYTE* gameImage, DWORD ownerThread) {
            addRow && setVisible && constructHint && destroyHint;
 }
 
-// Bind only after the stock list is populated and the Rewired edit widget is present.
+// Bind only after the stock list is populated and the mod opts in with the search edit widget.
 // The catalogue and search are separate paths; a missing field skips the search binding.
 void AttachSearch(void* state) {
     if (!searchArmed)

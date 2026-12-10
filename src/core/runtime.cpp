@@ -56,8 +56,8 @@ void Trace(const char* line, std::size_t = 0, unsigned long long = 0) {
 void* BeforeFrontendCleanup() {
     if (GetCurrentThreadId() == owner && SelectedModule(image, self) == attachedModule) {
         const bool search = kivren::search::ReleaseSearchWidgets();
-        const bool preview = kivren::preview::ResetFrontendPreview();
-        const bool appearance = kivren::appearance::PrepareAppearanceShutdown();
+        const bool preview = !needsFrontendCleanup || kivren::preview::ResetFrontendPreview();
+        const bool appearance = !needsFrontendCleanup || kivren::appearance::PrepareAppearanceShutdown();
         frontendPrepared = search && preview && appearance;
         Trace(frontendPrepared ? "frontend.prepared" : "frontend.cleanup_failed");
     }
@@ -146,10 +146,9 @@ void InstallFeatures(LaunchProfile profile) {
     frontendPrepared = false;
     getSoundManager = reinterpret_cast<SoundManagerFn>(image + soundManagerGetter);
     if (!AttachShutdown() ||
-        (needsFrontendCleanup &&
-         !ConnectCatalogueCall(image, frontendCleanupCall, soundManagerGetter,
-                               reinterpret_cast<std::uintptr_t>(&BeforeFrontendCleanup),
-                               &Trace, frontendPatch))) {
+        !ConnectCatalogueCall(image, frontendCleanupCall, soundManagerGetter,
+                              reinterpret_cast<std::uintptr_t>(&BeforeFrontendCleanup),
+                              &Trace, frontendPatch)) {
         Trace("shutdown.install_failed");
         if (RestoreShutdown()) {
             attachedModule = nullptr;

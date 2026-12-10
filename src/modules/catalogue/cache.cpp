@@ -307,7 +307,7 @@ __declspec(noinline) void OpenSearchList(void* state, const void* current) {
     initialOfflineRefresh = true;
     reinterpret_cast<RefreshFn>(image + 0xcb4b20)(state, current);
     initialOfflineRefresh = false;
-    if (GetCurrentThreadId() == uiThread && !genericProfile && RefreshActiveModule())
+    if (GetCurrentThreadId() == uiThread && RefreshActiveModule())
         search::AttachSearch(state);
 }
 
@@ -380,8 +380,9 @@ void Arm(bool rewired) {
     }
 
     // The verified offline refresh is shared by the cache and optional search.
-    // Other profiles use their own UI unchanged in this compatibility pass.
-    bool searchArmed = rewired && search::ResolveSearchUi(image, uiThread);
+    // Search binds only when the mounted mod's screen provides its opt-in edit widget.
+    // Whether the catalogue prewarms at launch is a separate choice.
+    bool searchArmed = search::ResolveSearchUi(image, uiThread);
     if ((cacheAllowed || searchArmed) &&
         !engine::dowde::ConnectCatalogueCall(image, 0xc547ff, 0xcb4b20,
                                              reinterpret_cast<uintptr_t>(&OpenSearchList),
