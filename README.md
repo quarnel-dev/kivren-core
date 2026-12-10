@@ -15,11 +15,14 @@ loading and optional UI components. DoW: Rewired demonstrates those features.
 
 ## Compatibility
 
-DoW: Rewired enables the full set of current features. On the verified game
-build, a mod that loads Kivren and is launched directly with an explicit
-`-modname` can use the experimental offline Skirmish catalogue cache without
-Rewired assets. The game builds the list on first open; subsequent opens can
-reuse it. Switching mods in a running game is not supported by this integration.
+DoW: Rewired demonstrates the full set of current features. On the verified
+game build, the offline Skirmish cache can run without Rewired assets. It
+checks which mod the game actually mounted, so selecting a mod that loads
+Kivren through **Mods** does not require a separate launcher. The first
+Skirmish visit builds the list; later visits can reuse it. Leaving the mod
+clears the snapshot and the base game uses its normal catalogue path.
+This in-game activation was checked on a separate War Unbound profile.
+It does not enable the optional Rewired UI or Army Painter features.
 
 Map search, the spinner, preview read-ahead, and the multi-race appearance
 cache remain Rewired features. A separate Ultimate Apocalypse test profile

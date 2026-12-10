@@ -8,9 +8,8 @@ void InstallPainterSceneCache(bool nativeAssetsTest);
 namespace kivren::core {
 
 void InstallFeatures(LaunchProfile profile) {
-    if (profile == LaunchProfile::none)
-        return;
-
+    // Mods may load the DLL without changing the process command line.
+    // The catalogue checks the active mount; launch flags only select optional UI.
     const bool rewired = profile == LaunchProfile::rewired;
     InstallMapSearchAndCache(rewired);
 

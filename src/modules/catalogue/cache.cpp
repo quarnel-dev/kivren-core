@@ -9,6 +9,7 @@
 #include <initializer_list>
 #include "modules/catalogue/mapList.hpp"
 #include "engine/dowde/catalogueBindings.hpp"
+#include "engine/dowde/selectedModule.hpp"
 #include "modules/catalogue/fileWatch.hpp"
 #include "modules/search/widget.hpp"
 
@@ -37,6 +38,8 @@ using GrowFn = void (*)(EngineVector*, void*, const void*);
 using InterfaceFn = void* (*)();
 
 BYTE* image;
+HMODULE self;
+const void* activeModule;
 CatalogueFn makeCatalogue;
 CopyFn copyRecord;
 DestroyFn destroyRecord;
@@ -97,6 +100,20 @@ void ClearCache() {
     cachedVector = nullptr;
 }
 
+// A pinned DLL can outlive the mod that loaded it. Never share a
+// snapshot across module changes, even when the map widget is reused.
+bool RefreshActiveModule() {
+    const auto* selected = engine::dowde::SelectedModule(image, self);
+    if (selected != activeModule) {
+        ClearCache();
+        activeModule = selected;
+        firstClickSeen = false;
+        Log(selected ? "active_module_selected" : "active_module_left");
+    }
+
+    return selected != nullptr;
+}
+
 bool OpenLog(bool rewired) {
     const wchar_t* leaf = rewired ? L"DoWRewired-catalogue.csv" : L"Kivren-catalogue.csv";
     const auto leafLength = std::wcslen(leaf) + 1;
@@ -134,9 +151,8 @@ unsigned long long MicrosSince(LARGE_INTEGER before) {
 // Reuse records only for the offline UI path on the owner thread. Reconstruct
 // a normal engine vector with its copy/grow routines rather than aliasing cached storage.
 __declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
-    if (GetCurrentThreadId() != uiThread || withinCall ||
-        (genericProfile && (!startupSeen || !cacheAllowed)) ||
-        (!initialOfflineRefresh && !OfflineClickInStack())) {
+    if (GetCurrentThreadId() != uiThread || withinCall || !cacheAllowed ||
+        (!initialOfflineRefresh && !OfflineClickInStack()) || !RefreshActiveModule()) {
         makeCatalogue(manager, out);
         return;
     }
@@ -235,19 +251,19 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     using FinalizeFn = void (*)(void*);
     // Do not carry records across a second mount. Clear the snapshot and
     // leave future catalogue calls on the stock path.
-    if (genericProfile && startupSeen && GetCurrentThreadId() == uiThread) {
-        remounted = true;
-        if (cacheAllowed) {
-            ClearCache();
-            cacheAllowed = false;
-            Log("profile_remount");
-        }
+    const bool owner = GetCurrentThreadId() == uiThread;
+    if (owner && cacheAllowed) {
+        remounted |= startupSeen;
+        ClearCache();
+        activeModule = nullptr;
+        firstClickSeen = false;
     }
 
     reinterpret_cast<FinalizeFn>(image + kStartupOriginal)(context);
-    if (startupSeen || firstClickSeen || GetCurrentThreadId() != uiThread || !cacheAllowed)
+    if (!owner || !cacheAllowed || !RefreshActiveModule())
         return;
 
+    const bool firstMount = !startupSeen;
     startupSeen = true;
 
     // Unknown mod sizes can make prewarming more expensive than the first
@@ -256,6 +272,10 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
         Log("cache_ready_on_first_open");
         return;
     }
+
+    // The bundled prewarm is only valid on the first direct Rewired mount.
+    if (!firstMount)
+        return;
 
     Log("prewarm_begin");
     using GetManagerFn = void* (*)();
@@ -296,7 +316,7 @@ __declspec(noinline) void OpenSearchList(void* state, const void* current) {
     initialOfflineRefresh = true;
     reinterpret_cast<RefreshFn>(image + 0xcb4b20)(state, current);
     initialOfflineRefresh = false;
-    if (GetCurrentThreadId() == uiThread)
+    if (GetCurrentThreadId() == uiThread && !genericProfile && RefreshActiveModule())
         search::AttachSearch(state);
 }
 
@@ -329,9 +349,8 @@ void Arm(bool rewired) {
     if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0)
         return;
 
-    HMODULE retained = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                            reinterpret_cast<LPCWSTR>(&CachedCatalogue), &retained)) {
+                            reinterpret_cast<LPCWSTR>(&CachedCatalogue), &self)) {
         Log("pin_failed");
         return;
     }

@@ -10,6 +10,7 @@ $sources = @(
     'main.cpp'
     'engine\dowde\buildCheck.cpp'
     'engine\dowde\catalogueBindings.cpp'
+    'engine\dowde\selectedModule.cpp'
     'modules\catalogue\fileWatch.cpp'
     'modules\search\filter.cpp'
     'modules\search\widget.cpp'

@@ -3,8 +3,8 @@
 #include "core/config.hpp"
 #include "core/runtime.hpp"
 
-// Return the stock DXP3Mod interface unchanged. A missing interface or an
-// unselected profile must not activate any Kivren features.
+// Return the stock DXP3Mod interface unchanged. Version probes are still
+// forwarded directly; a catalogue stays inactive until its module is mounted.
 extern "C" void* KivrenGetDllInterface() {
     const auto stock = GetModuleHandleW(L"DXP3Mod.dll");
 
