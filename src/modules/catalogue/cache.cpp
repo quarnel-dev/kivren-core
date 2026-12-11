@@ -25,6 +25,9 @@ constexpr uintptr_t kStartupOriginal = 0xbdcf60;
 constexpr uintptr_t kWorldManagerGetter = 0x1161520;
 constexpr uintptr_t kEngineDeallocate = 0x122ac38;
 constexpr uintptr_t kCatalogueCall = 0xcb4b7d;
+constexpr uintptr_t kRefreshMapList = 0xcb4b20;
+constexpr uintptr_t kOpenMapListCall = 0xc547ff;
+constexpr uintptr_t kReopenMapListCall = 0xc54e35;
 constexpr uintptr_t kCatalogue = 0x115d780;
 constexpr uintptr_t kRecordCopy = 0x1159820;
 constexpr uintptr_t kRecordDestructor = 0x1159c20;
@@ -41,6 +44,7 @@ HMODULE self;
 engine::dowde::CatalogueCallPatch cataloguePatch;
 engine::dowde::CatalogueCallPatch startupPatch;
 engine::dowde::CatalogueCallPatch searchPatch;
+engine::dowde::CatalogueCallPatch reopenPatch;
 const void* activeModule;
 CatalogueFn makeCatalogue;
 CopyFn copyRecord;
@@ -52,7 +56,7 @@ bool withinCall;
 bool prewarmRequested;
 bool startupSeen;
 bool firstClickSeen;
-bool initialOfflineRefresh;
+bool offlineRefresh;
 bool cacheAllowed;
 bool remounted;
 void* cachedManager;
@@ -142,7 +146,7 @@ unsigned long long MicrosSince(LARGE_INTEGER before) {
 // a normal engine vector with its copy/grow routines rather than aliasing cached storage.
 __declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
     if (GetCurrentThreadId() != uiThread || withinCall || !cacheAllowed ||
-        (!initialOfflineRefresh && !OfflineClickInStack()) || !RefreshActiveModule()) {
+        (!offlineRefresh && !OfflineClickInStack()) || !RefreshActiveModule()) {
         makeCatalogue(manager, out);
         return;
     }
@@ -301,11 +305,27 @@ using RefreshFn = void (*)(void*, const void*);
 __declspec(noinline) void OpenSearchList(void* state, const void* current) {
     // This call originates only in the verified offline skirmish screen.
     // The existing catalogue cache still owns cold/warm map enumeration.
-    initialOfflineRefresh = true;
-    reinterpret_cast<RefreshFn>(image + 0xcb4b20)(state, current);
-    initialOfflineRefresh = false;
+    offlineRefresh = true;
+    reinterpret_cast<RefreshFn>(image + kRefreshMapList)(state, current);
+    offlineRefresh = false;
     if (GetCurrentThreadId() == uiThread && RefreshActiveModule())
         search::AttachSearch(state);
+}
+
+__declspec(noinline) void ReopenMapList(void* state, const void* current) {
+    // Change Map rebuilds the same offline list. Only authorize this refresh
+    // after a verified offline opening, with the same catalogue vector.
+    const auto refresh = reinterpret_cast<RefreshFn>(image + kRefreshMapList);
+    if (GetCurrentThreadId() != uiThread || offlineRefresh || !RefreshActiveModule() ||
+        !firstClickSeen || cachedVector != static_cast<BYTE*>(state) + 0x1320) {
+        refresh(state, current);
+        return;
+    }
+
+    LARGE_INTEGER before{};
+    QueryPerformanceCounter(&before);
+    OpenSearchList(state, current);
+    Log("change_map_refresh", 0, MicrosSince(before));
 }
 
 void Arm(bool prewarm) {
@@ -381,12 +401,18 @@ void Arm(bool prewarm) {
     // Whether the catalogue prewarms at launch is a separate choice.
     bool searchArmed = search::ResolveSearchUi(image, uiThread);
     if ((cacheAllowed || searchArmed) &&
-        !engine::dowde::ConnectCatalogueCall(image, 0xc547ff, 0xcb4b20,
+        !engine::dowde::ConnectCatalogueCall(image, kOpenMapListCall, kRefreshMapList,
                                              reinterpret_cast<uintptr_t>(&OpenSearchList),
                                              &Log, searchPatch)) {
         searchArmed = false;
         Log("search_call_not_connected");
     }
+
+    if ((cacheAllowed || searchArmed) &&
+        !engine::dowde::ConnectCatalogueCall(image, kReopenMapListCall, kRefreshMapList,
+                                             reinterpret_cast<uintptr_t>(&ReopenMapList),
+                                             &Log, reopenPatch))
+        Log("change_map_call_not_connected");
 
     search::SetSearchArmed(searchArmed);
     Log(searchArmed ? "armed_search" : "search_ui_unavailable");
@@ -398,13 +424,13 @@ bool StopMapCatalogue() {
     if (!armed)
         return true;
 
-    if ((uiThread && GetCurrentThreadId() != uiThread) || withinCall || initialOfflineRefresh ||
+    if ((uiThread && GetCurrentThreadId() != uiThread) || withinCall || offlineRefresh ||
         search::HasSearchBindings()) {
         Log("catalogue_stop_unsafe");
         return false;
     }
 
-    engine::dowde::CatalogueCallPatch* patches[] = {&searchPatch, &startupPatch, &cataloguePatch};
+    engine::dowde::CatalogueCallPatch* patches[] = {&reopenPatch, &searchPatch, &startupPatch, &cataloguePatch};
     for (const auto* patch : patches) {
         if (patch->call && !engine::dowde::OwnsCatalogueCall(*patch)) {
             Log("catalogue_stop_ownership_lost");
