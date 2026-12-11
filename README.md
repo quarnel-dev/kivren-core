@@ -1,91 +1,61 @@
 # Kivren Core
 
-Kivren Core is an extensible native C++ foundation for mods and modding tools
-for Dawn of War: Definitive Edition. Its first features focus on faster menu
-loading and optional UI components. DoW: Rewired demonstrates those features.
+Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It adds performance improvements and integration points for mods without modifying the game executable.
 
-## Current features
+## What it does
 
-- **Skirmish:** preloads and caches the map catalogue so opening the menu does
-  not have to rebuild the list each time.
-- **Army Painter:** reads preview assets ahead of time and reuses cached
-  commander appearances to reduce loading delays.
-- **Optional UI:** the map search field and loading spinner are used only when
-  the mod supplies the corresponding widgets.
+- **Skirmish:** caches the offline map list, including mod maps. Mods can move the initial catalogue build to activation so the list is ready on first open.
+- **Army Painter:** compatible mods can read preview files ahead of time and reuse commander appearances.
+- **Optional UI:** mods can add map search and an animated loading indicator for model previews. Neither is required for the Skirmish cache.
 
-## Compatibility and mod integration
+## Quick start
 
-Kivren uses the module the game actually mounted, including after selection
-through **Mods**. It does not choose features by a mod's name. On the verified
-game build, a compatible module that sets `DllName = Kivren` gets the offline
-Skirmish catalogue cache. By default, the first visit builds the catalogue
-and subsequent visits reuse it. Leaving the mod clears the snapshot.
+1. Close the game and place `Kivren.dll` next to `W40k.exe`.
+2. In your mod's `.module` file, set `DllName = Kivren` under `[global]`. If the mod depends on its own native DLL, don't replace that DLL entry without checking compatibility first.
+3. Start DoW DE normally and activate the mod from **Mods**.
 
-For user-installed profiles under DoW's AppData Mods directory, add this to
-the active module's own `.module` file to move catalogue work to activation:
+By default, the first visit to offline Skirmish builds the map list and later visits can reuse it. Leaving the mod clears the cache.
+
+## Compatibility
+
+- The Windows x64 build of DoW DE **2.11.1.1** was used for testing. Native bindings are specific to the game build and are skipped if their version checks fail.
+- The offline map cache does not require custom screens. Map search and the animated indicator require compatible widgets supplied by the active mod.
+- Full online matches have not been verified.
+
+## Optional integration
+
+For a mod installed at `%APPDATA%\Relic Entertainment\Dawn of War\Mods\<mod>`, add this section to `<mod>.module` in that folder:
 
 ```ini
 [kivren]
 PrewarmMaps = 1
 ```
 
-Search requires the `editKivrenMapSearch`, `btnKivrenClearSearch` and
-`artKivrenSearchHint` widgets for the full integration. Army Painter
-preview read-ahead and appearance reuse are enabled when the active
-user-installed profile has its own `PainterAssets.tsv` and `Mod/Data`
-overlay. For the animated spinner, its screen also needs `artKivrenSpinner`,
-`txtKivrenLoadingModel` and the stock `custPreviewDisplay`, and the mod must
-supply `art/ui/textures/kivren_spinner_00.tga` through `kivren_spinner_11.tga`.
-DoW: Rewired is a working example, not a dependency.
+This moves the map list build to mod activation. Set it to `0` or omit it to keep the default behavior. Larger map packs may take longer to activate with prewarm enabled.
 
-The separate native appearance experiment still requires its explicit test
-profile. It does not enable Army Painter optimization for other profiles.
+- **Map search:** add `editKivrenMapSearch`, `btnKivrenClearSearch` and `artKivrenSearchHint` to the Skirmish setup screen.
+- **Army Painter:** provide `PainterAssets.tsv` next to the `.module` file and a `Mod/Data` overlay in the same mod folder.
+- **Animated loading indicator:** in addition to the Army Painter assets, the screen needs `artKivrenSpinner`, `txtKivrenLoadingModel` and the stock `custPreviewDisplay`. Supply frames `kivren_spinner_00.tga` through `kivren_spinner_11.tga` under `art/ui/textures/`.
 
 ## Diagnostics
 
-Logs are written directly to `.kivren/` beside the game executable. If that
-location is not writable, Kivren tries `%LOCALAPPDATA%/Kivren/`. If neither
-location is writable, features continue without file logging.
+Logs live in `.kivren/` next to `W40k.exe`, with `%LOCALAPPDATA%/Kivren/` as a fallback.
 
 ## Roadmap
 
-- **Mod compatibility:** Let other mods opt in with `DllName = Kivren` without
-  replacing their UI. Document which mods and game versions have been tested.
-- **Configuration and examples:** Provide defaults that work without extra
-  setup. Extend the optional `[kivren]` settings and document further UI examples.
-- **Stability:** Disable only the affected feature when its requirements are
-  not met, fall back to stock behavior, and limit cache memory usage.
-- **Diagnostics and performance:** Record loading timings and cache hits.
-  Compare startup, first-open, and repeat-open timings to reduce delays
-  without just moving them to another screen.
-- **Beyond the UI:** Investigate resource loading and performance in other
-  parts of the game, and build reusable tools that mod authors can adopt
-  independently of Rewired.
-
-## Source layout
-
-- `src/main.cpp`: DLL entry point; leaves the stock game interface in place.
-- `src/core/`: launch configuration and feature startup order.
-- `src/engine/dowde/`: game version checks, native layouts and UI export names,
-  plus the game-facing bindings for preview and appearance.
-- `src/modules/catalogue/`: map catalogue prewarm, cache and file watcher.
-- `src/modules/search/`: text matching and the optional map search widget.
-- `src/modules/preview/`: cancellable file read-ahead and model reveal.
-- `src/modules/appearance/`: commander appearance cache, invalidation and
-  scene lifetime tracking.
-- `src/modules/loadingIndicator/`: spinner frames and preview widget visibility.
-
-The background worker reads files only. Native models and widgets stay on the
-game thread. Layouts and offsets are specific to the verified game binaries;
-they are not tuning parameters.
+- Profile heavy mods from activation to a ready main menu, then optimize the stages that take the most time.
+- Improve timing logs and show why an individual feature was skipped.
+- Expand testing across mod layouts, campaigns and multiplayer; tighten resource limits and fallback behavior.
+- Investigate resource loading beyond menus, including loading into large matches.
 
 ## Build
 
-With Zig 0.15.2 on PATH, run this from the repository root in PowerShell:
+With Zig 0.15.2 on PATH, run from the repository root in PowerShell:
 
 ```powershell
 .\build.ps1
 ```
 
-If Zig is not on PATH, pass `-Zig` with the full path to `zig.exe`. The output is `build/Kivren.dll`. The script never deploys to the game.
-`dist/Kivren.dll` is the previously shipped binary.
+If Zig is not on PATH, pass `-Zig` with the full path to `zig.exe`. The script writes `build/Kivren.dll` and does not install it.
+
+_Made with ❤️ by Quarnel_
