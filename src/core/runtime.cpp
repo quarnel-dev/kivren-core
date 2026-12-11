@@ -8,6 +8,7 @@
 #include "engine/dowde/catalogueBindings.hpp"
 #include "engine/dowde/selectedModule.hpp"
 #include "modules/catalogue/mapList.hpp"
+#include "modules/activation/readAhead.hpp"
 #include "modules/appearance/internal.hpp"
 #include "modules/preview/reveal.hpp"
 #include "engine/dowde/previewBindings.hpp"
@@ -80,6 +81,10 @@ bool RestoreShutdown() {
 }
 
 bool StopFeatures() {
+    if (!kivren::activation::StopReadAhead()) {
+        return false;
+    }
+
     if (!needsFrontendCleanup)
         return kivren::catalogue::StopMapCatalogue();
 
@@ -160,6 +165,7 @@ void InstallFeatures() {
         return;
     }
 
+    kivren::activation::StartReadAhead(moduleName);
     InstallMapSearchAndCache(options.prewarmMaps);
     if (options.painterAssets && !nativeTest) {
         needsFrontendCleanup = true;
