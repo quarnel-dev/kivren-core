@@ -33,21 +33,21 @@ bool ApplyFrame(void* screen, unsigned next) {
     if (getWidget(root.storage) != rootWidget)
         return false;
 
-    bindChild(art.storage, root.storage, "artRewiredSpinnerB");
+    bindChild(art.storage, root.storage, "artKivrenSpinner");
     auto* w = getWidget(art.storage);
     const auto* name = w ? widgetName(w) : nullptr;
-    if (!name || std::strcmp(name, "artRewiredSpinnerB") != 0)
+    if (!name || std::strcmp(name, "artKivrenSpinner") != 0)
         return false;
 
     char texture[96]{};
-    std::snprintf(texture, sizeof texture, "art/ui/textures/rewired_spinner_b_%02u.tga", next);
+    std::snprintf(texture, sizeof texture, "art/ui/textures/kivren_spinner_%02u.tga", next);
     return setTexture(art.storage, texture, 7961302);
 }
 
 // Resolve all three widgets before changing visibility. The label is localized
 // by the UI; the ring textures contain no text.
 bool SetLoading(void* screen, bool visible, bool showModel) {
-    const char* names[]{"artRewiredSpinnerB", "txtRewiredLoadingModel", "custPreviewDisplay"};
+    const char* names[]{"artKivrenSpinner", "txtKivrenLoadingModel", "custPreviewDisplay"};
 
     struct Generic {
         alignas(16) unsigned char storage[4096]{};

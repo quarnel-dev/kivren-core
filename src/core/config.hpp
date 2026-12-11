@@ -2,13 +2,14 @@
 
 namespace kivren::core {
 
-enum class LaunchProfile {
-    none,
-    rewired,
-    otherMod,
-    catalogueTest,
+struct ModOptions {
+    bool prewarmMaps;
+    bool painterAssets;
+    wchar_t overlay[1024];
+    wchar_t index[1024];
 };
 
-LaunchProfile ReadLaunchProfile();
-bool ConfigureRewired();
-}
+bool IsNativeCatalogueTest(const char* moduleName);
+ModOptions ReadModOptions(const char* moduleName);
+
+} // namespace kivren::core

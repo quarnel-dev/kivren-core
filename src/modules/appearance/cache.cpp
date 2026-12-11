@@ -24,7 +24,7 @@ struct CachedLook {
 // 16 bounds retained inactive entries. The currently visible look is tracked
 // separately and remains owned by the game scene.
 constexpr unsigned kMaxLooks = 16;
-// Outside Rewired the experiment retains at most one non-active appearance.
+// The native test retains at most one non-active appearance.
 constexpr unsigned kNativeTestMaxLooks = 1;
 struct InactiveLooks {
     CachedLook entries[kMaxLooks]{};

@@ -13,29 +13,33 @@ loading and optional UI components. DoW: Rewired demonstrates those features.
 - **Optional UI:** the map search field and loading spinner are used only when
   the mod supplies the corresponding widgets.
 
-## Compatibility
+## Compatibility and mod integration
 
-DoW: Rewired demonstrates the full set of current features. On the verified
-game build, the offline Skirmish cache can run without Rewired assets. It
-checks which mod the game actually mounted, so selecting a mod that loads
-Kivren through **Mods** does not require a separate launcher. The first
-Skirmish visit builds the list; later visits can reuse it. Leaving the mod
-clears the snapshot and the base game uses its normal catalogue path.
-This in-game activation was checked on a separate War Unbound profile.
-It does not enable the optional Rewired UI or Army Painter features.
+Kivren uses the module the game actually mounted, including after selection
+through **Mods**. It does not choose features by a mod's name. On the verified
+game build, a compatible module that sets `DllName = Kivren` gets the offline
+Skirmish catalogue cache. By default, the first visit builds the catalogue
+and subsequent visits reuse it. Leaving the mod clears the snapshot.
 
-Map search, the spinner, preview read-ahead, and the multi-race appearance
-cache remain Rewired features. A separate Ultimate Apocalypse test profile
-also reuses an unchanged appearance on Back with the mod's own UI and assets,
-without a `PainterAssets.tsv` file. After a race change or when the appearance
-cannot be matched, the game loads the model and colors as usual. This test
-does not enable the Army Painter optimization for other mods by default.
+For user-installed profiles under DoW's AppData Mods directory, add this to
+the active module's own `.module` file to move catalogue work to activation:
 
-The same test profile can opt into retaining one previous commander
-appearance per scene with `KIVREN_TEST_RETAIN_LOOKS=1` for that launch.
-Returning to a previously displayed race with the same model and scheme can
-skip repainting. This does not preload a new model: the first visit to a
-race still uses the stock model path. The opt-in is for testing only.
+```ini
+[kivren]
+PrewarmMaps = 1
+```
+
+Search requires the `editKivrenMapSearch`, `btnKivrenClearSearch` and
+`artKivrenSearchHint` widgets for the full integration. Army Painter
+preview read-ahead and appearance reuse are enabled when the active
+user-installed profile has its own `PainterAssets.tsv` and `Mod/Data`
+overlay. For the animated spinner, its screen also needs `artKivrenSpinner`,
+`txtKivrenLoadingModel` and the stock `custPreviewDisplay`, and the mod must
+supply `art/ui/textures/kivren_spinner_00.tga` through `kivren_spinner_11.tga`.
+DoW: Rewired is a working example, not a dependency.
+
+The separate native appearance experiment still requires its explicit test
+profile. It does not enable Army Painter optimization for other profiles.
 
 ## Diagnostics
 
@@ -48,8 +52,7 @@ location is writable, features continue without file logging.
 - **Mod compatibility:** Let other mods opt in with `DllName = Kivren` without
   replacing their UI. Document which mods and game versions have been tested.
 - **Configuration and examples:** Provide defaults that work without extra
-  setup. Verify that DoW accepts an optional `[Kivren]` section in `.module`
-  files, and document how to integrate a custom search field or spinner.
+  setup. Extend the optional `[kivren]` settings and document further UI examples.
 - **Stability:** Disable only the affected feature when its requirements are
   not met, fall back to stock behavior, and limit cache memory usage.
 - **Diagnostics and performance:** Record loading timings and cache hits.

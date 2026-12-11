@@ -4,7 +4,7 @@
 
 namespace kivren::loadingIndicator {
 
-// The Rewired ring ships 12 numbered texture frames. The 72 ms cadence controls
+// The UI integration uses 12 numbered texture frames. The 72 ms cadence controls
 // only spinner animation; it is not the time budget for model loading.
 constexpr unsigned kFrames = 12;
 constexpr ULONGLONG kFrameMs = 72;

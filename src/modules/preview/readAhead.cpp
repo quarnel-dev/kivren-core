@@ -205,12 +205,15 @@ bool ReadAheadComplete(std::uint64_t id, unsigned& files) {
     return done;
 }
 
-bool ConfigureReadAhead() {
-    const auto rootLen =
-        GetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_ROOT", overlayRoot, 1024);
+bool ConfigureReadAhead(const wchar_t* overlay, const wchar_t* index) {
+    const auto rootLen = std::wcslen(overlay);
+    const auto indexLen = std::wcslen(index);
+    if (!rootLen || rootLen >= 1024 || !indexLen || indexLen >= 1024) {
+        return false;
+    }
 
-    const auto indexLen =
-        GetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_INDEX", catalogue, 1024);
-    return rootLen && rootLen < 1024 && indexLen && indexLen < 1024;
+    std::wmemcpy(overlayRoot, overlay, rootLen + 1);
+    std::wmemcpy(catalogue, index, indexLen + 1);
+    return true;
 }
 } // namespace kivren::preview

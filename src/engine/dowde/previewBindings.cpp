@@ -1,6 +1,5 @@
 #include "engine/dowde/uiBindings.hpp"
 #include <windows.h>
-#include <shellapi.h>
 #include <cstdint>
 #include <cstring>
 #include "core/logFiles.hpp"
@@ -91,28 +90,8 @@ bool ConnectPreview(BYTE* game) {
     return true;
 }
 
-bool IsThisLaunch() {
-    constexpr wchar_t profile[] = L"DoWRewired";
-    int argc{};
-    auto* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv)
-        return false;
-
-    bool matched{};
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (!_wcsicmp(argv[i], L"-modname")) {
-            matched = !_wcsicmp(argv[i + 1], profile);
-            ++i;
-        }
-    }
-    LocalFree(argv);
-    return matched;
-}
-
-void Arm() {
-    if (!IsThisLaunch())
-        return;
-
+void Arm(const wchar_t* overlay, const wchar_t* index) {
+    // Runtime checks the active mod and its assets before arming preview.
     if (installed)
         return;
 
@@ -144,7 +123,7 @@ void Arm() {
     constructProxy = Get<Unary>(ui, kivren::engine::dowde::exports::constructWidgetProxy);
     destroyProxy = Get<Unary>(ui, kivren::engine::dowde::exports::destroyWidgetProxy);
 
-    const bool readAheadConfigured = ConfigureReadAhead();
+    const bool readAheadConfigured = ConfigureReadAhead(overlay, index);
     if (!setVisible || !constructProxy || !destroyProxy || !readAheadConfigured) {
         Log("Preview UI or catalog unavailable; stock fallback\r\n");
         return;
@@ -164,8 +143,7 @@ void Arm() {
         Log("Unexpected draw or activate target; static fallback\r\n");
         return;
     }
-    // A mod scan releases its temporary handle even when this test is selected.
-    // Exclusive to the test process. Forward normally unless both slots match.
+    // Runtime retains the DLL for this mount. Both stock slots must match.
     owner = GetCurrentThreadId();
     if (!activatePatch.Connect(activateSlot, reinterpret_cast<void*>(activateStock),
                                reinterpret_cast<void*>(&Activate))) {
@@ -178,7 +156,7 @@ void Arm() {
     if (!installed)
         activatePatch.Disconnect();
 
-    Log(installed && ConnectPreview(game) ? "Selection preview experiment armed\r\n"
+    Log(installed && ConnectPreview(game) ? "Selection preview armed\r\n"
                                           : "Stock preview fallback\r\n");
 }
 } // namespace
@@ -215,8 +193,8 @@ bool StopPreviewBindings() {
 }
 } // namespace kivren::preview
 
-void InstallPainterPreview() {
-    kivren::preview::Arm();
+void InstallPainterPreview(const wchar_t* overlay, const wchar_t* index) {
+    kivren::preview::Arm(overlay, index);
 }
 
 std::uintptr_t SpinnerDrawHook() {

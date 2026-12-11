@@ -14,7 +14,7 @@
 #include "modules/search/widget.hpp"
 
 void InstallMapSearchAndCache(bool prewarm);
-void InstallPainterPreview();
+void InstallPainterPreview(const wchar_t* overlay, const wchar_t* index);
 void InstallPainterSceneCache(bool nativeAssetsTest);
 
 namespace {
@@ -119,7 +119,7 @@ bool AttachShutdown() {
 
 namespace kivren::core {
 
-void InstallFeatures(LaunchProfile profile) {
+void InstallFeatures() {
     image = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
     if (!Matches(image, 0x6b112a2b, 0x18ed000) || attachedModule)
         return;
@@ -140,9 +140,11 @@ void InstallFeatures(LaunchProfile profile) {
 
     attachedModule = selected;
     owner = GetCurrentThreadId();
-    const bool rewired = profile == LaunchProfile::rewired;
-    const bool nativeTest = profile == LaunchProfile::catalogueTest;
-    needsFrontendCleanup = rewired || nativeTest;
+    char moduleName[moduleNameCapacity]{};
+    ReadModuleName(selected, moduleName);
+    const auto options = ReadModOptions(moduleName);
+    const bool nativeTest = IsNativeCatalogueTest(moduleName);
+    needsFrontendCleanup = false;
     frontendPrepared = false;
     getSoundManager = reinterpret_cast<SoundManagerFn>(image + soundManagerGetter);
     if (!AttachShutdown() ||
@@ -158,11 +160,13 @@ void InstallFeatures(LaunchProfile profile) {
         return;
     }
 
-    InstallMapSearchAndCache(rewired);
-    if (rewired && ConfigureRewired()) {
-        InstallPainterPreview();
+    InstallMapSearchAndCache(options.prewarmMaps);
+    if (options.painterAssets && !nativeTest) {
+        needsFrontendCleanup = true;
+        InstallPainterPreview(options.overlay, options.index);
         InstallPainterSceneCache(false);
     } else if (nativeTest) {
+        needsFrontendCleanup = true;
         InstallPainterSceneCache(true);
     }
 

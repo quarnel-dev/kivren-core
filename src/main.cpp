@@ -1,6 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include "core/config.hpp"
 #include "core/runtime.hpp"
 
 // Return the stock DXP3Mod interface unchanged. Version probes are still
@@ -14,7 +13,7 @@ extern "C" void* KivrenGetDllInterface() {
     auto* result = get ? get() : nullptr;
 
     if (result)
-        kivren::core::InstallFeatures(kivren::core::ReadLaunchProfile());
+        kivren::core::InstallFeatures();
 
     return result;
 }

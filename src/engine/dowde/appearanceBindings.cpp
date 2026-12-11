@@ -1,5 +1,4 @@
 #include <windows.h>
-#include <shellapi.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -89,26 +88,6 @@ void DropBackground(void* model) {
     destroyModel(model);
 }
 
-bool IsLabLaunch() {
-    int argc = 0;
-    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv)
-        return false;
-
-    bool ok = false;
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (!_wcsicmp(argv[i], L"-modname")) {
-            if (ok || _wcsicmp(argv[i + 1], L"DoWRewired")) {
-                ok = false;
-                break;
-            }
-            ok = true;
-        }
-    }
-    LocalFree(argv);
-    return ok;
-}
-
 bool InitTiming(bool nativeTest) {
     if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0 ||
         !QueryPerformanceCounter(&epoch)) {
@@ -190,8 +169,8 @@ void Arm(bool nativeTest) {
     constexpr BYTE dropCaller[] = {0x48, 0x8B, 0xCB, 0xE8, 0x9E, 0xA6, 0x1B,
                                    0x00, 0xBA, 0xF0, 0x00, 0x00, 0x00};
 
-    if ((!nativeTest && !IsLabLaunch()) || InterlockedCompareExchange(&armed, 1, 0) ||
-        !InitTiming(nativeTest)) {
+    // Runtime checks the active mount before installing this feature.
+    if (InterlockedCompareExchange(&armed, 1, 0) || !InitTiming(nativeTest)) {
         return;
     }
 
@@ -240,17 +219,9 @@ void Arm(bool nativeTest) {
     loadScheme = reinterpret_cast<LoadSchemeFn>(image + 0xC03AA0);
     appearanceThread = GetCurrentThreadId();
 
-    wchar_t mode[4]{};
-    reuseEnabled =
-        nativeTest || (GetEnvironmentVariableW(L"KIVREN_PAINTER_REUSE", mode, 4) == 1 &&
-                       mode[0] == L'1');
-
-    wchar_t allMode[4]{};
-    const bool allRequested =
-        nativeTest || (GetEnvironmentVariableW(L"KIVREN_PAINTER_ALL", allMode, 4) == 1 &&
-                       allMode[0] == L'1');
-
-    if (allRequested && lifecycleVerified && reuseEnabled) {
+    // Runtime has already opted this mount in with a complete asset index or a test profile.
+    reuseEnabled = true;
+    if (lifecycleVerified) {
         watchingAssets = WatchCustomFiles();
         Log(ConnectAppearance(image) ? "cache.armed" : "cache.not_armed", nullptr,
             !watchingAssets ? "asset watch unavailable; stock only"

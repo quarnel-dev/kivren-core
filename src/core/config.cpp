@@ -8,78 +8,90 @@ namespace kivren::core {
 
 namespace {
 
-bool IsModuleName(const wchar_t* name) {
-    constexpr size_t maxLength = 128;
-    size_t length = 0;
+constexpr char testModule[] = "KivrenCatalogueTest";
 
-    // Accept a single module name, not a path or a second launch option.
-    for (; length < maxLength && name[length]; ++length) {
-        const wchar_t c = name[length];
-        const bool alphanumeric = (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
-                                  (c >= L'0' && c <= L'9');
-        if (!alphanumeric && !(length && (c == L'_' || c == L'-' || c == L'.')))
+bool IsModuleName(const char* name) {
+    std::size_t length = 0;
+    for (; length < 128 && name[length]; ++length) {
+        const char c = name[length];
+        const bool alphanumeric = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                                  (c >= '0' && c <= '9');
+        if (!alphanumeric && !(length && (c == '_' || c == '-' || c == '.'))) {
             return false;
+        }
     }
 
-    return length > 0 && length < maxLength && name[length - 1] != L'.';
+    return length > 0 && length < 128 && name[length - 1] != '.';
 }
+
+bool IsFile(const wchar_t* path) {
+    const auto attributes = GetFileAttributesW(path);
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
 } // namespace
 
-LaunchProfile ReadLaunchProfile() {
+bool IsNativeCatalogueTest(const char* moduleName) {
+    if (_stricmp(moduleName, testModule) != 0) {
+        return false;
+    }
+
     int argc = 0;
     auto* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv)
-        return LaunchProfile::none;
+    if (!argv) {
+        return false;
+    }
 
-    LaunchProfile profile = LaunchProfile::none;
+    bool found = false;
     for (int i = 1; i < argc; ++i) {
-        if (_wcsicmp(argv[i], L"-modname"))
+        if (_wcsicmp(argv[i], L"-modname") != 0) {
             continue;
+        }
 
-        if (profile != LaunchProfile::none || i + 1 == argc || !IsModuleName(argv[i + 1])) {
-            profile = LaunchProfile::none;
+        if (found || i + 1 == argc || _wcsicmp(argv[++i], L"KivrenCatalogueTest") != 0) {
+            found = false;
             break;
         }
-
-        const auto* name = argv[++i];
-        if (!_wcsicmp(name, L"DoWRewired")) {
-            profile = LaunchProfile::rewired;
-        } else if (!_wcsicmp(name, L"KivrenCatalogueTest")) {
-            profile = LaunchProfile::catalogueTest;
-        } else {
-            profile = LaunchProfile::otherMod;
-        }
+        found = true;
     }
 
     LocalFree(argv);
-    return profile;
+    return found;
 }
 
-// Only the bundled Rewired painter uses these asset paths.
-bool ConfigureRewired() {
+ModOptions ReadModOptions(const char* moduleName) {
+    ModOptions options{};
+    if (!IsModuleName(moduleName)) {
+        return options;
+    }
 
-    // Sizes are buffer capacities in wchar_t, including the terminator. The larger
-    // buffers leave room to append mod-relative paths; oversized values leave stock behavior.
     wchar_t appData[768]{};
     const auto len = GetEnvironmentVariableW(L"APPDATA", appData, 768);
-    if (!len || len >= 768)
-        return false;
+    if (!len || len >= 768) {
+        return options;
+    }
 
-    wchar_t root[1024]{}, overlay[1024]{}, index[1024]{};
-    const auto good = [](int length) { return length > 0 && length < 1024; };
-    if (!good(std::swprintf(root, 1024, L"%ls\\Relic Entertainment\\Dawn of War\\Mods\\DoWRewired",
-                            appData)) ||
-        !good(std::swprintf(overlay, 1024, L"%ls\\Mod\\Data", root)) ||
-        !good(std::swprintf(index, 1024, L"%ls\\PainterAssets.tsv", root)))
-        return false;
+    // Only the active module is resolved; never use options from the launch argument.
+    wchar_t root[1024]{}, module[1024]{};
+    const auto fits = [](int length) { return length > 0 && length < 1024; };
+    if (!fits(std::swprintf(root, 1024, L"%ls\\Relic Entertainment\\Dawn of War\\Mods\\%hs",
+                            appData, moduleName)) ||
+        !fits(std::swprintf(module, 1024, L"%ls\\%hs.module", root, moduleName)) ||
+        !IsFile(module)) {
+        return options;
+    }
 
-    const auto attrs = GetFileAttributesW(index);
-    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY))
-        return false;
+    wchar_t prewarm[8]{};
+    GetPrivateProfileStringW(L"kivren", L"PrewarmMaps", L"0", prewarm, 8, module);
+    options.prewarmMaps = std::wcscmp(prewarm, L"1") == 0;
+    if (!fits(std::swprintf(options.overlay, 1024, L"%ls\\Mod\\Data", root)) ||
+        !fits(std::swprintf(options.index, 1024, L"%ls\\PainterAssets.tsv", root))) {
+        return options;
+    }
 
-    return SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_ROOT", overlay) &&
-           SetEnvironmentVariableW(L"KIVREN_COMBINED_PREVIEW_INDEX", index) &&
-           SetEnvironmentVariableW(L"KIVREN_PAINTER_REUSE", L"1") &&
-           SetEnvironmentVariableW(L"KIVREN_PAINTER_ALL", L"1");
+    const auto overlayAttributes = GetFileAttributesW(options.overlay);
+    options.painterAssets = IsFile(options.index) && overlayAttributes != INVALID_FILE_ATTRIBUTES &&
+                            (overlayAttributes & FILE_ATTRIBUTE_DIRECTORY);
+    return options;
 }
 } // namespace kivren::core

@@ -209,7 +209,7 @@ void SetSearchChrome(bool hasText) {
     if (!parent)
         return;
 
-    if (auto* hint = findChild(parent, "artRewiredSearchHint")) {
+    if (auto* hint = findChild(parent, "artKivrenSearchHint")) {
         alignas(16) BYTE hintProxy[4096]{};
         constructHint(hintProxy);
         bindEdit(hintProxy, hint);
@@ -218,7 +218,7 @@ void SetSearchChrome(bool hasText) {
         destroyHint(hintProxy);
     }
 
-    auto* clear = findChild(parent, "btnRewiredClearSearch");
+    auto* clear = findChild(parent, "btnKivrenClearSearch");
     if (clear && clearConstructed && getWidget(clearProxy) == clear)
         setVisible(clearProxy, hasText);
 }
@@ -318,7 +318,7 @@ void AttachSearch(void* state) {
         return;
 
     auto* parent = getParent(widget);
-    auto* edit = parent ? findChild(parent, "editRewiredMapSearch") : nullptr;
+    auto* edit = parent ? findChild(parent, "editKivrenMapSearch") : nullptr;
     if (!edit) {
         Log("field_missing");
         return;
@@ -352,7 +352,7 @@ void AttachSearch(void* state) {
         bindTextChanged(textProxy, &native);
     }
 
-    auto* clear = findChild(parent, "btnRewiredClearSearch");
+    auto* clear = findChild(parent, "btnKivrenClearSearch");
     if (clearConstructed && getWidget(clearProxy) != clear) {
         destroyClear(clearProxy);
         clearConstructed = false;

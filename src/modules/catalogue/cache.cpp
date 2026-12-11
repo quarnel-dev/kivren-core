@@ -49,7 +49,7 @@ GrowFn growAndAppend;
 LONG armed;
 DWORD uiThread;
 bool withinCall;
-bool genericProfile;
+bool prewarmRequested;
 bool startupSeen;
 bool firstClickSeen;
 bool initialOfflineRefresh;
@@ -115,9 +115,8 @@ bool RefreshActiveModule() {
     return selected != nullptr;
 }
 
-void OpenLog(bool rewired) {
-    const auto* name = rewired ? L"DoWRewired-catalogue.csv" : L"Kivren-catalogue.csv";
-    logFile = core::OpenDiagnosticLog(name);
+void OpenLog() {
+    logFile = core::OpenDiagnosticLog(L"Kivren-catalogue.csv");
 }
 
 // The same list widget is shared. Only the exact offline main-menu call chain
@@ -260,9 +259,8 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     if (!firstMount)
         return;
 
-    // Check the mounted module, not -modname: Activate also reaches this callback.
-    // Keep lazy caching for other mods so a large map pack cannot delay their menu.
-    if (!engine::dowde::ModuleNameEquals(activeModule, "DoWRewired")) {
+    // A mod can opt in to prewarm; large map packs otherwise cache on first open.
+    if (!prewarmRequested) {
         Log("cache_ready_on_first_open");
         return;
     }
@@ -310,14 +308,14 @@ __declspec(noinline) void OpenSearchList(void* state, const void* current) {
         search::AttachSearch(state);
 }
 
-void Arm(bool rewired) {
+void Arm(bool prewarm) {
     constexpr BYTE copyEntry[] = {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10};
 
     if (InterlockedCompareExchange(&armed, 1, 0) != 0)
         return;
 
-    genericProfile = !rewired;
-    OpenLog(rewired);
+    prewarmRequested = prewarm;
+    OpenLog();
     Log("session");
 
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
@@ -373,7 +371,7 @@ void Arm(bool rewired) {
         !engine::dowde::ConnectCatalogueCall(image, kStartupCall, kStartupOriginal,
                                              reinterpret_cast<uintptr_t>(&FinalizeModuleAndPrewarm),
                                              &Log, startupPatch)) {
-        if (genericProfile)
+        if (!prewarmRequested)
             cacheAllowed = false;
         Log("startup_call_not_connected");
     }
@@ -450,7 +448,7 @@ bool StopMapCatalogue() {
 }
 
 bool HasStableTestMount() {
-    return GetCurrentThreadId() == uiThread && genericProfile && startupSeen && !remounted;
+    return GetCurrentThreadId() == uiThread && !prewarmRequested && startupSeen && !remounted;
 }
 
 void CopyRecord(void* dest, const void* src) {
@@ -462,6 +460,6 @@ void DestroyRecord(void* record) {
 }
 } // namespace kivren::catalogue
 
-void InstallMapSearchAndCache(bool rewired) {
-    kivren::catalogue::Arm(rewired);
+void InstallMapSearchAndCache(bool prewarm) {
+    kivren::catalogue::Arm(prewarm);
 }

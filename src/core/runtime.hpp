@@ -2,7 +2,6 @@
 
 namespace kivren::core {
 
-enum class LaunchProfile;
+void InstallFeatures();
 
-void InstallFeatures(LaunchProfile profile);
-}
+} // namespace kivren::core
