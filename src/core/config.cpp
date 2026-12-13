@@ -29,6 +29,36 @@ bool IsFile(const wchar_t* path) {
     return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+bool FitsPath(int length) {
+    return length > 0 && length < 1024;
+}
+
+void ReadPrewarmOption(const wchar_t* module, ModOptions& options) {
+    wchar_t prewarm[8]{};
+    GetPrivateProfileStringW(L"kivren", L"PrewarmMaps", L"1", prewarm, 8, module);
+    options.prewarmMaps = std::wcscmp(prewarm, L"0") != 0;
+}
+
+void ReadGameDirectoryOptions(const char* moduleName, ModOptions& options) {
+    wchar_t exe[1024]{};
+    const auto length = GetModuleFileNameW(nullptr, exe, 1024);
+    if (!length || length >= 1024) {
+        return;
+    }
+
+    auto* separator = std::wcsrchr(exe, L'\\');
+    if (!separator) {
+        return;
+    }
+    *separator = L'\0';
+
+    wchar_t module[1024]{};
+    if (FitsPath(std::swprintf(module, 1024, L"%ls\\%hs.module", exe, moduleName)) &&
+        IsFile(module)) {
+        ReadPrewarmOption(module, options);
+    }
+}
+
 } // namespace
 
 bool IsNativeCatalogueTest(const char* moduleName) {
@@ -68,24 +98,23 @@ ModOptions ReadModOptions(const char* moduleName) {
     wchar_t appData[768]{};
     const auto len = GetEnvironmentVariableW(L"APPDATA", appData, 768);
     if (!len || len >= 768) {
+        ReadGameDirectoryOptions(moduleName, options);
         return options;
     }
 
     // Only the active module is resolved; never use options from the launch argument.
     wchar_t root[1024]{}, module[1024]{};
-    const auto fits = [](int length) { return length > 0 && length < 1024; };
-    if (!fits(std::swprintf(root, 1024, L"%ls\\Relic Entertainment\\Dawn of War\\Mods\\%hs",
-                            appData, moduleName)) ||
-        !fits(std::swprintf(module, 1024, L"%ls\\%hs.module", root, moduleName)) ||
+    if (!FitsPath(std::swprintf(root, 1024, L"%ls\\Relic Entertainment\\Dawn of War\\Mods\\%hs",
+                                appData, moduleName)) ||
+        !FitsPath(std::swprintf(module, 1024, L"%ls\\%hs.module", root, moduleName)) ||
         !IsFile(module)) {
+        ReadGameDirectoryOptions(moduleName, options);
         return options;
     }
 
-    wchar_t prewarm[8]{};
-    GetPrivateProfileStringW(L"kivren", L"PrewarmMaps", L"0", prewarm, 8, module);
-    options.prewarmMaps = std::wcscmp(prewarm, L"1") == 0;
-    if (!fits(std::swprintf(options.overlay, 1024, L"%ls\\Mod\\Data", root)) ||
-        !fits(std::swprintf(options.index, 1024, L"%ls\\PainterAssets.tsv", root))) {
+    ReadPrewarmOption(module, options);
+    if (!FitsPath(std::swprintf(options.overlay, 1024, L"%ls\\Mod\\Data", root)) ||
+        !FitsPath(std::swprintf(options.index, 1024, L"%ls\\PainterAssets.tsv", root))) {
         return options;
     }
 

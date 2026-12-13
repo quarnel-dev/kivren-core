@@ -3,7 +3,7 @@
 namespace kivren::core {
 
 struct ModOptions {
-    bool prewarmMaps;
+    bool prewarmMaps = true;
     bool painterAssets;
     wchar_t overlay[1024];
     wchar_t index[1024];

@@ -167,7 +167,8 @@ void InstallFeatures() {
     }
 
     kivren::activation::StartActivation(moduleName);
-    InstallMapSearchAndCache(options.prewarmMaps);
+    // The native Painter test needs the lazy catalogue path to verify its mount.
+    InstallMapSearchAndCache(!nativeTest && options.prewarmMaps);
     if (options.painterAssets && !nativeTest) {
         needsFrontendCleanup = true;
         InstallPainterPreview(options.overlay, options.index);

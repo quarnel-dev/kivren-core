@@ -263,7 +263,7 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     if (!firstMount)
         return;
 
-    // A mod can opt in to prewarm; large map packs otherwise cache on first open.
+    // Mods that opt out still cache the catalogue on first open.
     if (!prewarmRequested) {
         Log("cache_ready_on_first_open");
         return;

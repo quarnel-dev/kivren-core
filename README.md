@@ -15,7 +15,7 @@ Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It adds 
 2. In your mod's `.module` file, set `DllName = Kivren` under `[global]`. If the mod depends on its own native DLL, don't replace that DLL entry without checking compatibility first.
 3. Start DoW DE normally and activate the mod from **Mods**.
 
-By default, the first visit to offline Skirmish builds the map list and later visits can reuse it. Leaving the mod clears the cache.
+By default, Kivren builds the offline Skirmish map list during mod activation. Leaving the mod clears the cache.
 
 ## Compatibility
 
@@ -30,14 +30,8 @@ not change archive priority. To use the stock disk source, set `VFS = 0` under
 `[kivren]` in the mod's `.module`. The first activation builds the cache for
 subsequent runs.
 
-For a mod installed at `%APPDATA%\Relic Entertainment\Dawn of War\Mods\<mod>`, add this section to `<mod>.module` in that folder:
-
-```ini
-[kivren]
-PrewarmMaps = 1
-```
-
-This moves the map list build to mod activation. Set it to `0` or omit it to keep the default behavior. Larger map packs may take longer to activate with prewarm enabled.
+For large map packs, set `PrewarmMaps = 0` under `[kivren]` to build the map
+list when Skirmish first opens instead of during mod activation.
 
 - **Map search:** add `editKivrenMapSearch`, `btnKivrenClearSearch` and `artKivrenSearchHint` to the Skirmish setup screen.
 - **Army Painter:** provide `PainterAssets.tsv` next to the `.module` file and a `Mod/Data` overlay in the same mod folder.

@@ -85,13 +85,47 @@ bool EndsIn(const wchar_t* name, size_t len, const wchar_t* suffix) {
     return len >= n && _wcsnicmp(name + len - n, suffix, n) == 0;
 }
 
-bool MapChange(const FILE_NOTIFY_INFORMATION& notification) {
+bool IsNewModProfile(const wchar_t* name, size_t length) {
+    constexpr wchar_t prefix[] = L"Profiles\\Profile";
+    constexpr size_t prefixLength = sizeof(prefix) / sizeof(*prefix) - 1;
+    if (length <= prefixLength || _wcsnicmp(name, prefix, prefixLength) != 0) {
+        return false;
+    }
+
+    auto index = prefixLength;
+    while (index < length && name[index] >= L'0' && name[index] <= L'9') {
+        ++index;
+    }
+
+    if (index == prefixLength || index + 1 >= length || name[index] != L'\\') {
+        return false;
+    }
+
+    for (++index; index < length; ++index) {
+        if (name[index] == L'\\') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+enum class WatchRoot { game, appData };
+
+bool MapChange(const FILE_NOTIFY_INFORMATION& notification, WatchRoot root) {
     const auto len = notification.FileNameLength / sizeof(wchar_t);
     const auto* name = notification.FileName;
     for (const wchar_t* suffix : {L".sga", L".sgb", L".sgm", L".scar", L".tga", L".dds", L".png",
                                   L".rtx", L".module", L".ucs", L".zip"})
         if (EndsIn(name, len, suffix))
             return true;
+
+    // The front end creates an empty profile folder after mod activation.
+    // It isn't a resource folder and must not discard the prewarmed map list.
+    if (root == WatchRoot::appData && notification.Action == FILE_ACTION_ADDED &&
+        IsNewModProfile(name, len)) {
+        return false;
+    }
 
     // Directory add/delete/rename can expose or hide whole trees. In particular
     // this catches cache-invalidating mod and Scenarios directory moves.
@@ -111,7 +145,7 @@ bool MapChange(const FILE_NOTIFY_INFORMATION& notification) {
 // File notifications invalidate cached records. A failed watcher is not evidence
 // that the map files stayed the same.
 enum class Change { none, changed, failed };
-Change Poll(Watch& w) {
+Change Poll(Watch& w, WatchRoot root) {
     constexpr size_t header = offsetof(FILE_NOTIFY_INFORMATION, FileName);
 
     bool changed = false;
@@ -146,7 +180,7 @@ Change Poll(Watch& w) {
                 item->FileNameLength > span - header)
                 return Change::failed;
 
-            changed |= MapChange(*item);
+            changed |= MapChange(*item, root);
             if (!item->NextEntryOffset)
                 break;
             if (span % alignof(DWORD) || span == used - offset)
@@ -187,8 +221,8 @@ bool StopWatches() {
 }
 
 bool PollChanges(bool& changed) {
-    const Change a = Poll(gameWatch);
-    const Change b = Poll(dataWatch);
+    const Change a = Poll(gameWatch, WatchRoot::game);
+    const Change b = Poll(dataWatch, WatchRoot::appData);
     changed = a == Change::changed || b == Change::changed;
     return a != Change::failed && b != Change::failed;
 }
