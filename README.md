@@ -5,7 +5,7 @@ Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It adds 
 ## What it does
 
 - **Mod activation:** VFS caches loose RGD data so compatible mods load faster on later activations.
-- **Skirmish:** caches the offline map list, including mod maps. Mods can move the initial catalogue build to activation so the list is ready on first open.
+- **Skirmish:** caches the offline map list, including mod maps. Mods can move the initial catalogue build to activation so the list is ready on first open. In an offline lobby, use **Move to this slot** in a computer player's dropdown to swap places without losing your faction or paint scheme.
 - **Army Painter:** compatible mods can read preview files ahead of time and reuse commander appearances.
 - **Optional UI:** mods can add map search and an animated loading indicator for model previews. Neither is required for the Skirmish cache.
 

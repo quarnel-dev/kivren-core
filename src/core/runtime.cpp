@@ -7,6 +7,7 @@
 #include "engine/dowde/buildCheck.hpp"
 #include "engine/dowde/catalogueBindings.hpp"
 #include "engine/dowde/selectedModule.hpp"
+#include "engine/dowde/slotBindings.hpp"
 #include "modules/catalogue/mapList.hpp"
 #include "modules/activation/loader.hpp"
 #include "modules/appearance/internal.hpp"
@@ -81,6 +82,10 @@ bool RestoreShutdown() {
 }
 
 bool StopFeatures() {
+    if (!kivren::engine::dowde::skirmish::StopSlotMenu()) {
+        return false;
+    }
+
     // The engine must release the activation source before this DLL can unload.
     if (!kivren::activation::StopActivation()) {
         return false;
@@ -176,6 +181,10 @@ void InstallFeatures() {
     } else if (nativeTest) {
         needsFrontendCleanup = true;
         InstallPainterSceneCache(true);
+    }
+
+    if (!kivren::engine::dowde::skirmish::InstallSlotMenu(image, &Trace)) {
+        Trace("skirmish.slot_menu_unavailable");
     }
 
     Trace("lifecycle.installed");

@@ -26,7 +26,7 @@ cl /nologo /std:c++17 /EHsc /O2 /MD /I "%SRC%" /c "%SRC%\modules\appearance\file
 cl /nologo /std:c++17 /EHsc /O2 /MD /I "%SRC%" /c /Foobj\ ^
     "%SRC%\core\config.cpp" "%SRC%\core\logFiles.cpp" "%SRC%\main.cpp" ^
     "%SRC%\engine\dowde\buildCheck.cpp" "%SRC%\engine\dowde\catalogueBindings.cpp" ^
-    "%SRC%\engine\dowde\selectedModule.cpp" "%SRC%\modules\catalogue\fileWatch.cpp" ^
+    "%SRC%\engine\dowde\selectedModule.cpp" "%SRC%\engine\dowde\slotBindings.cpp" "%SRC%\modules\catalogue\fileWatch.cpp" ^
     "%SRC%\modules\search\filter.cpp" "%SRC%\modules\search\widget.cpp" ^
     "%SRC%\modules\catalogue\cache.cpp" "%SRC%\modules\preview\readAhead.cpp" ^
     "%SRC%\modules\loadingIndicator\spinner.cpp" "%SRC%\modules\preview\reveal.cpp" ^
@@ -39,7 +39,7 @@ cl /nologo /std:c++17 /EHsc /O2 /MD /I "%SRC%" /c /Foobj\ ^
     obj\appearanceBindings.obj obj\appearanceCache.obj obj\appearanceState.obj obj\appearanceWatch.obj ^
     obj\buildCheck.obj obj\cache.obj obj\catalogueBindings.obj obj\config.obj obj\volume.obj ^
     obj\fileWatch.obj obj\filter.obj obj\lifetime.obj obj\logFiles.obj obj\main.obj ^
-    obj\previewBindings.obj obj\readAhead.obj obj\reveal.obj obj\runtime.obj obj\selectedModule.obj ^
+    obj\previewBindings.obj obj\readAhead.obj obj\reveal.obj obj\runtime.obj obj\selectedModule.obj obj\slotBindings.obj ^
     obj\spinner.obj obj\loader.obj obj\widget.obj obj\stockMount.obj ^
     obj\K.VFS.lib shell32.lib user32.lib || exit /b 1
 
