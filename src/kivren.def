@@ -1,6 +1,6 @@
 LIBRARY Kivren
 
 EXPORTS
-    GetDllVersion=DXP3Mod.GetDllVersion
-    GetDllInterface=KivrenGetDllInterface
-    "?MemManagerOverloads@@3HA"="DXP3Mod.?MemManagerOverloads@@3HA" DATA
+    GetDllVersion=DXP3Mod.GetDllVersion @3
+    GetDllInterface=KivrenGetDllInterface @2
+    "?MemManagerOverloads@@3HA"="DXP3Mod.?MemManagerOverloads@@3HA" @1 DATA

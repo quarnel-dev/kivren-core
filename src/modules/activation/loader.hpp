@@ -1,8 +1,5 @@
 #pragma once
-
 namespace kivren::activation {
-
-void StartReadAhead(const char* moduleName);
-bool StopReadAhead();
-
+void StartActivation(const char* name);
+bool StopActivation();
 } // namespace kivren::activation

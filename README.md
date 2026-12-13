@@ -4,6 +4,7 @@ Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It adds 
 
 ## What it does
 
+- **Mod activation:** VFS caches loose RGD data so compatible mods load faster on later activations.
 - **Skirmish:** caches the offline map list, including mod maps. Mods can move the initial catalogue build to activation so the list is ready on first open.
 - **Army Painter:** compatible mods can read preview files ahead of time and reuse commander appearances.
 - **Optional UI:** mods can add map search and an animated loading indicator for model previews. Neither is required for the Skirmish cache.
@@ -24,6 +25,11 @@ By default, the first visit to offline Skirmish builds the map list and later vi
 
 ## Optional integration
 
+VFS is on by default for supported mods with loose `DataFolder.N` data. It does
+not change archive priority. To use the stock disk source, set `VFS = 0` under
+`[kivren]` in the mod's `.module`. The first activation builds the cache for
+subsequent runs.
+
 For a mod installed at `%APPDATA%\Relic Entertainment\Dawn of War\Mods\<mod>`, add this section to `<mod>.module` in that folder:
 
 ```ini
@@ -43,19 +49,19 @@ Logs live in `.kivren/` next to `W40k.exe`, with `%LOCALAPPDATA%/Kivren/` as a f
 
 ## Roadmap
 
-- Profile heavy mods from activation to a ready main menu, then optimize the stages that take the most time.
+- Expand VFS coverage beyond loose RGD data.
 - Improve timing logs and show why an individual feature was skipped.
 - Expand testing across mod layouts, campaigns and multiplayer; tighten resource limits and fallback behavior.
 - Investigate resource loading beyond menus, including loading into large matches.
 
 ## Build
 
-With Zig 0.15.2 on PATH, run from the repository root in PowerShell:
+Install Zig 0.15.2 and Visual Studio Build Tools with MSVC x64 and a Windows SDK. Run from the repository root in PowerShell:
 
 ```powershell
 .\build.ps1
 ```
 
-If Zig is not on PATH, pass `-Zig` with the full path to `zig.exe`. The script writes `build/Kivren.dll` and does not install it.
+If Zig is not on PATH, pass `-Zig` with the full path to `zig.exe`. The default output is `build/Kivren.dll`; use `-OutputDirectory` to change it.
 
 _Made with ❤️ by Quarnel_
