@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "modules/match/eventPreloader.hpp"
 #include "modules/match/loadingMarkers.hpp"
 #include "modules/match/resourceCache.hpp"

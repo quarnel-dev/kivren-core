@@ -1,4 +1,5 @@
 @echo off
+rem SPDX-License-Identifier: MPL-2.0
 setlocal
 cd /d "%~dp0.."
 call tools\msvc-env.cmd || exit /b 1

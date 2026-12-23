@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+
 param([string]$Zig = 'zig', [string]$OutputDirectory = '')
 
 $ErrorActionPreference = 'Stop'

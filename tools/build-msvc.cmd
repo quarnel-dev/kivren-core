@@ -1,4 +1,5 @@
 @echo off
+rem SPDX-License-Identifier: MPL-2.0
 setlocal
 set "ZIG=%~1"
 set "SRC=%~2"

@@ -40,6 +40,8 @@ For an in-game smoke test, activate a mod, open Skirmish, start a match, return 
 
 ## Distribution
 
+Kivren Core is licensed under [MPL-2.0](../LICENSE). Include the license in the release and provide access to the corresponding source code.
+
 Kivren links Zstandard 1.5.7 statically. Include the [Zstandard license](../third_party/zstd/LICENSE) when distributing the DLL. The game's zlib-ng library is used for KMC2 and supported SGA reads; no separate codec DLL needs to be packaged.
 
 Do not ship generated caches, build intermediates, private diagnostic histories or the game's original binaries as part of the Kivren Core distribution.

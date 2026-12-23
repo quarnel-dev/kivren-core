@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "telemetry.hpp"
 #include "session.hpp"
 #include "core/logFiles.hpp"

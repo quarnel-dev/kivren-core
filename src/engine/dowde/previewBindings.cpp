@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "engine/dowde/uiBindings.hpp"
 #include <windows.h>
 #include <cstdint>

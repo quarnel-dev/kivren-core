@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #define NOMINMAX
 #include <windows.h>
 #include "sgaArchive.hpp"

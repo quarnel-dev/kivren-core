@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "profile.hpp"
 #include "modules/activation/moduleConfig.hpp"
 

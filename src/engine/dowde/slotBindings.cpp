@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "engine/dowde/slotBindings.hpp"
 #include "engine/dowde/callbackPatch.hpp"
 #include "modules/skirmish/rematchRoles.hpp"

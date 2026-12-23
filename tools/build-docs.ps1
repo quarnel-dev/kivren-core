@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+
 #Requires -Version 7.0
 
 $ErrorActionPreference = 'Stop'

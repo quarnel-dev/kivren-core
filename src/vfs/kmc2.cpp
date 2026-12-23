@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "volumeState.hpp"
 #include "kmc2Format.hpp"
 #include "winFileChecks.hpp"

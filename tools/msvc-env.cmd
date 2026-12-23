@@ -1,4 +1,5 @@
 @echo off
+rem SPDX-License-Identifier: MPL-2.0
 if /I "%VSCMD_ARG_TGT_ARCH%"=="x64" if defined VCToolsInstallDir exit /b 0
 
 set "_VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"

@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -947,6 +948,7 @@ PrewarmMaps = 1
 <p>The tests use temporary fixtures under the build output directory and do not require the game. They cover match phase markers, path and archive checks, cache identity, invalidation and damaged-cache repair, as well as map-filter logic. These tests complement rather than replace in-game validation.</p>
 <p>For an in-game smoke test, activate a mod, open Skirmish, start a match, return from the match and deactivate the mod. Repeat with representative loose-data and archive-backed mods and check for errors in the diagnostics.</p>
 <h2 id="doc-development--distribution">Distribution</h2>
+<p>Kivren Core is licensed under <a href="../LICENSE">MPL-2.0</a>. Include the license in the release and provide access to the corresponding source code.</p>
 <p>Kivren links Zstandard 1.5.7 statically. Include the <a href="../third_party/zstd/LICENSE">Zstandard license</a> when distributing the DLL. The game's zlib-ng library is used for KMC2 and supported SGA reads; no separate codec DLL needs to be packaged.</p>
 <p>Do not ship generated caches, build intermediates, private diagnostic histories or the game's original binaries as part of the Kivren Core distribution.</p>
 <h2 id="doc-development--documentation">Documentation</h2>
@@ -973,6 +975,8 @@ PrewarmMaps = 1
     </aside>
   </div>
   <script>
+// SPDX-License-Identifier: MPL-2.0
+
 (() => {
     const byId = id => document.getElementById(id);
 

@@ -68,4 +68,12 @@ If Zig is not on PATH, pass `-Zig` with the full path to `zig.exe`. The default 
 
 Kivren links Zstandard 1.5.7 statically. Include the [Zstandard license](third_party/zstd/LICENSE) when distributing the DLL.
 
+## License
+
+Kivren Core's original source code and documentation are licensed under the [Mozilla Public License 2.0](LICENSE).
+
+The corresponding source code is available in this repository. When distributing the DLL, include the license and provide access to the corresponding source.
+
+Third-party components retain their own licenses. Zstandard is distributed under its [BSD license](third_party/zstd/LICENSE). No rights to Dawn of War or third-party game assets are granted by the Kivren Core license.
+
 _Made with ❤️ by Quarnel_

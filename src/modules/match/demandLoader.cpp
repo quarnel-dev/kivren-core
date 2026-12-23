@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MPL-2.0
+
 #include "demandLoader.hpp"
 #include "runtime.hpp"
 #include "core/logFiles.hpp"
