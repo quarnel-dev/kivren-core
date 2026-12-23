@@ -11,6 +11,8 @@ inline constexpr char bindRawWidget[] = "?Bind@WidgetProxy@UI@@QEAAXPEAVWidget@2
 inline constexpr char bindEditTextChangedEditText[] =
     "?BindEditTextChanged@EditText@UI@@QEAAXAEBV?$function@$$A6AXPEBVEditText@UI@@PEB_W_N@Z@std@@@"
     "Z";
+inline constexpr char bindEditTextBeginCapture[] = "?BindEditTextBeginCapture@EditText@UI@@QEAAXAEBV?$function@$$A6AXPEBVEditText@UI@@@Z@std@@@Z";
+inline constexpr char bindEditTextComplete[] = "?BindEditTextComplete@EditText@UI@@QEAAXAEBV?$function@$$A6AXPEBVEditText@UI@@_NPEB_W@Z@std@@@Z";
 inline constexpr char setVisibleWidgetProxy[] = "?SetVisible@WidgetProxy@UI@@UEAAX_N@Z";
 
 inline constexpr char constructArtLabel[] = "??0ArtLabel@UI@@QEAA@XZ";
@@ -20,6 +22,15 @@ inline constexpr char destroyButton[] = "??1Button@UI@@UEAA@XZ";
 inline constexpr char bindButtonClickedButton[] =
     "?BindButtonClicked@Button@UI@@QEAAXAEBV?$function@$$A6AXPEBVButton@UI@@@Z@std@@@Z";
 inline constexpr char setTextEditText[] = "?SetText@EditText@UI@@QEAAXPEB_W@Z";
+
+inline constexpr char constructTextComboBox[] =
+    "??0TextComboBox@UI@@QEAA@XZ";
+inline constexpr char destroyTextComboBox[] =
+    "??1TextComboBox@UI@@UEAA@XZ";
+inline constexpr char getTextListBoxTextComboBox[] =
+    "?GetTextListBox@TextComboBox@UI@@QEAAPEAVTextListBox@2@XZ";
+inline constexpr char bindSelectionTextListBox[] =
+    "?BindListBoxSelChanged@TextListBox@UI@@QEAAXAEBV?$function@$$A6AXPEBVTextListBox@UI@@J@Z@std@@@Z";
 
 inline constexpr char deleteAllItemsTextListBox[] = "?DeleteAllItems@TextListBox@UI@@QEAAXXZ";
 inline constexpr char getItemCountTextListBox[] = "?GetItemCount@TextListBox@UI@@QEBAJXZ";

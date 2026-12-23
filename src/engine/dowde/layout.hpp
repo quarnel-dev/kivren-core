@@ -10,6 +10,9 @@ namespace kivren::engine::dowde {
 // we accept and the backing storage we reserve, not the number of maps the game supports.
 constexpr size_t kRecordBytes = 0x159c;
 constexpr size_t kMaxRecords = 2048;
+constexpr size_t kRecordMaxPlayersOffset = 0;
+constexpr uintptr_t kRecordMaxPlayersGetter = 0x115a170;
+constexpr BYTE kRecordMaxPlayersGetterBytes[] = {0x8b, 0x01, 0xc3};
 
 // This is the three-pointer vector observed at the one x64 call site.
 // Engine record copies use the same routine as the original vector insertion.

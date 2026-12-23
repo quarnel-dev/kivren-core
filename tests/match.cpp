@@ -3,6 +3,7 @@
 #include "modules/match/resourceCache.hpp"
 #include "modules/match/runtime.hpp"
 #include "core/logFiles.hpp"
+#include "modules/search/filter.hpp"
 #include <iostream>
 
 namespace {
@@ -16,6 +17,26 @@ void check(bool value, const char* message) {
     if (!value) {
         throw std::runtime_error(message);
     }
+}
+
+void testMapFilters() {
+    namespace search = kivren::search;
+    constexpr unsigned available = (1u << 2) | (1u << 4) | (1u << 8);
+
+    check(search::IsAvailableSlotFilter(0, available), "All maps unavailable");
+    check(search::IsAvailableSlotFilter(2, available) &&
+              search::IsAvailableSlotFilter(4, available) &&
+              search::IsAvailableSlotFilter(8, available),
+          "Available player counts rejected");
+    check(!search::IsAvailableSlotFilter(3, available) &&
+              !search::IsAvailableSlotFilter(9, available),
+          "Unavailable player count accepted");
+    check(search::IsAvailableSlotFilter(0, 0) && !search::IsAvailableSlotFilter(2, 0),
+          "Empty catalogue accepted a player count");
+
+    check(search::MatchesSlots(7, 0) && search::MatchesSlots(7, 7) &&
+              !search::MatchesSlots(7, 8),
+          "Incorrect slot match");
 }
 
 void testDiagnostics() {
@@ -266,6 +287,7 @@ void testCache(const fs::path& directory) {
 } // namespace
 
 int main() try {
+    testMapFilters();
     testDiagnostics();
     testEvents();
     testLoadingMarkers();
