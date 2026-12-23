@@ -19,6 +19,9 @@ inline constexpr std::uint32_t imageSize = 0x63000;
 
 inline constexpr char createFilePathHD[] = "?Create@FilePathHD@@SAPEAV1@PEB_WW4StreamMode@@_N2@Z";
 inline constexpr char addSourceAlias[] = "?AddAlias@FilePath@@SA_NPEBD0JPEAVSource@1@@Z";
+inline constexpr char streamSourceId[] =
+    "?GetStreamSourceID@FilePath@@SA?AVSourceID@1@PEBDW4StreamMode@@@Z";
+inline constexpr char invalidSourceId[] = "?InvalidID@SourceID@FilePath@@2V12@B";
 inline constexpr char removeSourceAlias[] = "?RemoveAlias@FilePath@@SA_NPEBD0@Z";
 
 inline constexpr char constructRamStream[] = "??0RamStream@@QEAA@XZ";

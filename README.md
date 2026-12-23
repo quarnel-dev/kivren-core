@@ -6,6 +6,7 @@ Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It adds 
 
 - **Mod activation:** VFS caches loose RGD data so compatible mods load faster on later activations.
 - **Skirmish:** caches the offline map list, including mod maps. Mods can move the initial catalogue build to activation so the list is ready on first open. In an offline lobby, use **Move to this slot** in a computer player's dropdown to swap places without losing your faction or paint scheme.
+- **[Match loading](src/modules/match/README.md):** Kivren groups reads from supported SGA archives, prepares effects and audio in memory, and automatically caches eligible loose resources for later matches.
 - **Army Painter:** compatible mods can read preview files ahead of time and reuse commander appearances.
 - **Optional UI:** mods can add map search and an animated loading indicator for model previews. Neither is required for the Skirmish cache.
 
@@ -15,7 +16,7 @@ Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It adds 
 2. In your mod's `.module` file, set `DllName = Kivren` under `[global]`. If the mod depends on its own native DLL, don't replace that DLL entry without checking compatibility first.
 3. Start DoW DE normally and activate the mod from **Mods**.
 
-By default, Kivren builds the offline Skirmish map list during mod activation. Leaving the mod clears the cache.
+By default, Kivren builds the offline Skirmish map list during mod activation. Leaving the mod clears the in-memory map list. The resource cache persists across sessions.
 
 ## Compatibility
 
@@ -25,10 +26,9 @@ By default, Kivren builds the offline Skirmish map list during mod activation. L
 
 ## Optional integration
 
-VFS is on by default for supported mods with loose `DataFolder.N` data. It does
-not change archive priority. To use the stock disk source, set `VFS = 0` under
-`[kivren]` in the mod's `.module`. The first activation builds the cache for
-subsequent runs.
+VFS is enabled by default for supported mods. Set `VFS = 0` under `[kivren]` in the mod’s `.module` file to use the stock file system for activation and match loading.
+
+Kivren stores eligible loose match resources in `.kivren/Cache/Resources/v1/` next to the game executable. All mods share a 4 GiB disk budget for this cache. Maps and SGA payloads stay out of the disk cache. See [match loading](src/modules/match/README.md) for archive compatibility and fallback rules.
 
 For large map packs, set `PrewarmMaps = 0` under `[kivren]` to build the map
 list when Skirmish first opens instead of during mod activation.
@@ -43,10 +43,9 @@ Logs live in `.kivren/` next to `W40k.exe`, with `%LOCALAPPDATA%/Kivren/` as a f
 
 ## Roadmap
 
-- Expand VFS coverage beyond loose RGD data.
+- Expand support for additional archive layouts.
 - Improve timing logs and show why an individual feature was skipped.
 - Expand testing across mod layouts, campaigns and multiplayer; tighten resource limits and fallback behavior.
-- Investigate resource loading beyond menus, including loading into large matches.
 
 ## Build
 
@@ -56,6 +55,8 @@ Install Zig 0.15.2 and Visual Studio Build Tools with MSVC x64 and a Windows SDK
 .\build.ps1
 ```
 
-If Zig is not on PATH, pass `-Zig` with the full path to `zig.exe`. The default output is `build/Kivren.dll`; use `-OutputDirectory` to change it.
+If Zig is not on PATH, pass `-Zig` with the full path to `zig.exe`. The default output is `build/Kivren.dll`. Use `-OutputDirectory` to change it. Run `tests\run.cmd` after building, passing the same output directory if you chose a custom one.
+
+Kivren links Zstandard 1.5.7 statically. Include the [Zstandard license](third_party/zstd/LICENSE) when distributing the DLL.
 
 _Made with ❤️ by Quarnel_

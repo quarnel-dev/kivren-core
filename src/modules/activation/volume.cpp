@@ -4,6 +4,7 @@
 #include "modules/activation/menuReadiness.hpp"
 #include "modules/activation/volume.hpp"
 #include <atomic>
+#include "modules/match/demandLoader.hpp"
 #include <cstring>
 #include <stdexcept>
 
@@ -66,7 +67,11 @@ ActivationVolume* activeVolume = nullptr;
 struct ActivationVolume {
     OpaquePtr disk;
     MenuReadiness menu;
-    Volume volume;
+    std::unique_ptr<Volume> volume;
+    Stats activationStats() const {
+        return volume ? volume->stats() : Stats{};
+    }
+    kivren::match::Loader match;
     atomic<UInt64> misses{};
 
     OpaquePtr (*constructRamStream)(OpaquePtr) =
@@ -76,14 +81,16 @@ struct ActivationVolume {
             fsBindings::attachRamStream);
     void (*destroyRamStream)(OpaquePtr) =
         resolveFilesystemExport<void (*)(OpaquePtr)>(fsBindings::destroyRamStream);
-    OpaquePtr (*openWithExtensionList)(
-        OpaquePtr, const char*, int, const char**, UInt64,
-        UInt64*) = resolveFilesystemExport<OpaquePtr (*)(OpaquePtr, const char*, int, const char**,
-                                                         UInt64, UInt64*)>(
-        fsBindings::openWithExtensionList);
+    OpaquePtr (*openWithExtensionList)(OpaquePtr, const char*, int, const char**, UInt64, UInt64*) =
+        resolveFilesystemExport<OpaquePtr (*)(OpaquePtr, const char*, int, const char**, UInt64,
+                                              UInt64*)>(fsBindings::openWithExtensionList);
 
-    ActivationVolume(OpaquePtr diskSource, const wchar_t* path, const wchar_t* game, bool cached)
-        : disk(diskSource), menu(cached), volume(makeVolumeOptions(path, game, menu, cached)) {
+    ActivationVolume(OpaquePtr diskSource, const wchar_t* path, const wchar_t* game, bool cached,
+                     const wchar_t* descriptor)
+        : disk(diskSource), menu(cached), match(path, game, descriptor) {
+        if (fs::is_directory(fs::path(path) / "attrib")) {
+            volume = std::make_unique<Volume>(makeVolumeOptions(path, game, menu, cached));
+        }
         activeVolume = this;
         ++liveVolumes;
     }
@@ -102,27 +109,54 @@ struct ActivationVolume {
         return callSlot<bool>(disk, fsBindings::sourceSlot::toPhysicalPath, out, path);
     }
 
+    OpaquePtr makeRamStream(Blob& payload) {
+        auto* storage = malloc(fsBindings::ramStreamSize);
+        if (!storage) {
+            return nullptr;
+        }
+
+        auto* stream = constructRamStream(storage);
+        if (attachRamStream(stream, payload.data.get(), payload.size, true, 1)) {
+            payload.data.release();
+            return stream;
+        }
+
+        destroyRamStream(stream);
+        free(storage);
+        return nullptr;
+    }
+
     virtual OpaquePtr open(const char* path, int mode) {
         if (mode == 1 && path) {
             auto ext = strrchr(path, '.');
-            if (ext && !_stricmp(ext, ".rgd")) {
+            if (!ext || _stricmp(ext, ".rgd")) {
+                match.tick();
+                if (match.running()) {
+                    Blob payload;
+                    auto result = match.read(path, ext, payload);
+                    if (result == Status::missing) {
+                        return nullptr;
+                    }
+
+                    if (result == Status::ok) {
+                        if (auto* stream = makeRamStream(payload)) {
+                            return stream;
+                        }
+                    }
+                }
+            }
+            if (volume && ext && !_stricmp(ext, ".rgd")) {
                 Blob bytes;
-                auto status = volume.read(path, bytes);
+                auto status = volume->read(path, bytes);
 
                 if (status == Status::missing) {
                     return nullptr;
                 }
 
                 if (status == Status::ok && bytes.size) {
-                    if (auto mem = malloc(fsBindings::ramStreamSize)) {
-                        auto stream = constructRamStream(mem);
-                        if (attachRamStream(stream, bytes.data.get(), bytes.size, true, 1)) {
-                            bytes.data.release();
-                            return stream;
-                        }
-
-                        destroyRamStream(stream);
-                        free(mem);
+                    match.observe(path, bytes);
+                    if (auto* stream = makeRamStream(bytes)) {
+                        return stream;
                     }
                 }
 
@@ -146,7 +180,7 @@ struct ActivationVolume {
 
     virtual bool access(const char* path, int mode) {
         Metadata info;
-        if (mode == 1 && isAuthoritative(volume.stat(path, info))) {
+        if (mode == 1 && volume && isAuthoritative(volume->stat(path, info))) {
             return info.kind != Kind::missing;
         }
 
@@ -156,7 +190,7 @@ struct ActivationVolume {
     virtual int type(const char* path) {
         ++typeQueries;
         Metadata info;
-        if (isAuthoritative(volume.stat(path, info))) {
+        if (volume && isAuthoritative(volume->stat(path, info))) {
             ++fast;
             return int(info.kind);
         }
@@ -166,7 +200,7 @@ struct ActivationVolume {
 
     virtual UInt64 time(const char* path) {
         Metadata info;
-        if (isAuthoritative(volume.stat(path, info))) {
+        if (volume && isAuthoritative(volume->stat(path, info))) {
             return info.modified;
         }
 
@@ -195,7 +229,7 @@ struct ActivationVolume {
             ext = mask.substr(1);
         }
 
-        return isAuthoritative(volume.list(key.substr(0, sep).c_str(), names));
+        return volume && isAuthoritative(volume->list(key.substr(0, sep).c_str(), names));
     } catch (...) {
         return false;
     }
@@ -238,7 +272,7 @@ VolumeStats ReadVolumeStats() noexcept {
     out.liveVolumes = liveVolumes;
 
     if (activeVolume) {
-        out.cache = activeVolume->volume.stats();
+        out.cache = activeVolume->activationStats();
         out.diskFallbacks = activeVolume->misses;
     }
 
@@ -248,13 +282,18 @@ VolumeStats ReadVolumeStats() noexcept {
 } // namespace kivren::activation
 
 extern "C" OpaquePtr WrapVolume(OpaquePtr disk, const wchar_t* path, const wchar_t* game,
-                                bool cached) noexcept try {
+                                bool cached) noexcept {
+    return WrapModuleVolume(disk, path, game, cached, nullptr);
+}
+
+OpaquePtr WrapModuleVolume(OpaquePtr disk, const wchar_t* path, const wchar_t* game, bool cached,
+                           const wchar_t* descriptor) noexcept try {
     if (!disk || !path || !*path || !game || !*game || liveVolumes) {
         return nullptr;
     }
 
     typeQueries = fast = delegated = lists = 0;
-    return new ActivationVolume(disk, path, game, cached);
+    return new ActivationVolume(disk, path, game, cached, descriptor);
 } catch (...) {
     return nullptr;
 }
@@ -272,7 +311,7 @@ extern "C" int PackStats(UInt64* p) {
         return 0;
     }
 
-    auto s = activeVolume->volume.stats();
+    auto s = activeVolume->activationStats();
     p[0] = s.published;
     p[1] = s.hits;
     p[2] = s.late;
@@ -284,7 +323,7 @@ extern "C" bool PackTimes(UInt64* t) {
         return false;
     }
 
-    auto s = activeVolume->volume.stats();
+    auto s = activeVolume->activationStats();
     t[0] = s.firstMs;
     t[1] = s.scanMs;
     t[2] = s.readyMs;
@@ -299,7 +338,7 @@ extern "C" bool CacheIO(UInt64* out) {
         return false;
     }
 
-    auto s = activeVolume->volume.stats();
+    auto s = activeVolume->activationStats();
     out[0] = s.sourceReads;
     out[1] = s.packReads;
     return true;

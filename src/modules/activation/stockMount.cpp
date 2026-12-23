@@ -49,8 +49,9 @@ void* TryWrap(void* source, const wchar_t* path) noexcept try {
 
         // Hand the wrapper to the engine instead of mounting another alias.
         // The engine assigns its own source ID, priority and teardown order.
-        if (auto* volume = WrapVolume(source, root.c_str(), activeConfig.gameDirectory.c_str(),
-                                      true)) {
+        if (auto* volume =
+                WrapModuleVolume(source, root.c_str(), activeConfig.gameDirectory.c_str(), true,
+                                 activeConfig.moduleFile.c_str())) {
             wrapped = true;
             Trace("vfs.stock-wrapped");
             return volume;
@@ -67,8 +68,8 @@ void* TryWrap(void* source, const wchar_t* path) noexcept try {
 
 void* CreateMountedSource(const wchar_t* path, int mode, bool bind, bool extra) {
     auto* source = stockCreate(path, mode, bind, extra);
-    if (GetCurrentThreadId() != activationThread || !source || !path ||
-        mode != 1 || !bind || extra || wrapped) {
+    if (GetCurrentThreadId() != activationThread || !source || !path || mode != 1 || !bind ||
+        extra || wrapped) {
         return source;
     }
 

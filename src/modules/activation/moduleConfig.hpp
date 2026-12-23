@@ -16,6 +16,7 @@ struct ActivationConfig {
     bool vfsEnabled;
     bool stockProfile = false;
     std::vector<std::filesystem::path> stockRoots;
+    std::filesystem::path moduleFile;
 };
 
 namespace configDetail {
@@ -64,7 +65,8 @@ inline bool appendDirectories(std::filesystem::path& out, const wchar_t* relativ
 
 inline bool hasStockDataFolder(const std::filesystem::path& module) {
     wchar_t keys[32768]{};
-    const auto size = GetPrivateProfileStringW(L"global", nullptr, L"", keys, 32768, module.c_str());
+    const auto size =
+        GetPrivateProfileStringW(L"global", nullptr, L"", keys, 32768, module.c_str());
 
     if (size >= 32766) {
         return true;
@@ -130,13 +132,14 @@ inline std::optional<ActivationConfig> ReadActivationConfig(const char* name) no
         GetPrivateProfileIntW(L"kivren", L"VFS", legacyDefault == 1, module.c_str()) == 1;
 
     wchar_t folder[1024]{};
-    const auto size = GetPrivateProfileStringW(L"global", L"ModFolder", L"", folder, 1024,
-                                              module.c_str());
+    const auto size =
+        GetPrivateProfileStringW(L"global", L"ModFolder", L"", folder, 1024, module.c_str());
     if (!size || size >= 1023 || !configDetail::appendDirectories(base, folder)) {
         return std::nullopt;
     }
 
     ActivationConfig result{std::move(game), {}, vfsEnabled};
+    result.moduleFile = module;
     result.stockProfile = configDetail::hasStockDataFolder(module);
 
     if (result.stockProfile) {
@@ -148,11 +151,11 @@ inline std::optional<ActivationConfig> ReadActivationConfig(const char* name) no
         for (unsigned index = 1; index <= maxDataFolders; ++index) {
             wchar_t key[32]{}, relative[1024]{};
             std::swprintf(key, std::size(key), L"DataFolder.%u", index);
-            const auto length = GetPrivateProfileStringW(L"global", key, L"", relative, 1024,
-                                                        module.c_str());
+            const auto length =
+                GetPrivateProfileStringW(L"global", key, L"", relative, 1024, module.c_str());
             auto root = base;
             if (length && length < 1023 && configDetail::appendDirectories(root, relative) &&
-                plainPath(root / L"attrib", true)) {
+                (plainPath(root / L"attrib", true) || !_wcsicmp(relative, L"Data"))) {
                 result.stockRoots.push_back(std::move(root));
             }
         }

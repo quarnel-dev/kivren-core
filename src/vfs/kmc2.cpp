@@ -1,6 +1,7 @@
 #include "volumeState.hpp"
 #include "kmc2Format.hpp"
 #include "winFileChecks.hpp"
+#include "zlibBindings.hpp"
 
 #ifdef K_VFS_WITH_KMC2
 #include <algorithm>
@@ -17,7 +18,7 @@ namespace kmc2 {
 
 namespace {
 template <class Function> Function loadCodec(const char* exportName) {
-    const auto library = GetModuleHandleW(L"zlib-ng2.dll");
+    const auto library = GetModuleHandleW(zlibBindings::moduleName);
     ensure(library);
 
     const auto address = GetProcAddress(library, exportName);
@@ -34,8 +35,8 @@ using kmc2::blockSize;
 void Volume::Impl::configureCache() {
     ensure(options.extension.front() == '.' && options.extension.size() > 1);
 
-    compress = kmc2::loadCodec<Compress>("zng_compress2");
-    expand = kmc2::loadCodec<Expand>("zng_uncompress2");
+    compress = kmc2::loadCodec<Compress>(zlibBindings::compressAtLevel);
+    expand = kmc2::loadCodec<Expand>(zlibBindings::expandWithSize);
     auto modLabel = options.root.parent_path().filename().wstring();
     constexpr size_t maxLabelLength = 64;
 

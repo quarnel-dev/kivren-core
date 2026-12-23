@@ -57,15 +57,15 @@ void StartActivation(const char* name) {
 
     auto filesystem = GetModuleHandleW(fsBindings::moduleName);
     if (!engine::dowde::Matches(reinterpret_cast<BYTE*>(filesystem), fsBindings::imageTimestamp,
-                               fsBindings::imageSize)) {
+                                fsBindings::imageSize)) {
         logActivation("unsupported");
         return;
     }
 
     auto createDiskSource = reinterpret_cast<CreateDiskSource>(
         GetProcAddress(filesystem, fsBindings::createFilePathHD));
-    auto addSourceAlias = reinterpret_cast<AddSourceAlias>(
-        GetProcAddress(filesystem, fsBindings::addSourceAlias));
+    auto addSourceAlias =
+        reinterpret_cast<AddSourceAlias>(GetProcAddress(filesystem, fsBindings::addSourceAlias));
     removeAlias = reinterpret_cast<RemoveSourceAlias>(
         GetProcAddress(filesystem, fsBindings::removeSourceAlias));
 
@@ -92,9 +92,10 @@ void StartActivation(const char* name) {
 
     // A legacy lab profile has no stock DataFolder entry. Even with VFS off, it
     // needs a plain disk alias or its loose data disappears from the search path.
-    auto* wrapped = config->vfsEnabled
-                        ? WrapVolume(disk, config->dataRoot.c_str(), config->gameDirectory.c_str(), true)
-                        : nullptr;
+    auto* wrapped = config->vfsEnabled ? WrapModuleVolume(disk, config->dataRoot.c_str(),
+                                                          config->gameDirectory.c_str(), true,
+                                                          config->moduleFile.c_str())
+                                       : nullptr;
 
     wrapperCreated = wrapped != nullptr;
     aliasInstalled = addSourceAlias("data", alias, 501, wrapped ? wrapped : disk);
