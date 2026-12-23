@@ -288,12 +288,12 @@ void Draw(void* mgr) {
 
         unsigned files{};
         const bool done = ReadAheadComplete(pending.work.id, files);
-        // Times below are milliseconds: 45 allows a spinner after a meaningful delay;
-        // 500 limits the wait for read-ahead before the normal model loader takes over.
-        // These are UI policies, not engine ABI values.
+        // The 500 ms read-ahead budget is a UI policy, not an engine ABI value.
         const auto elapsed = now - pending.started;
 
-        if (!overlayShown && (!done || elapsed >= 45)) {
+        // Show the indicator before the synchronous model build, even if read-ahead
+        // has already finished. The build below waits for one spinner draw.
+        if (!overlayShown) {
             overlayShown = SetLoading(screen, true);
 
             if (overlayShown) {
@@ -317,7 +317,7 @@ void Draw(void* mgr) {
             if (valid) {
                 const auto t = GetTickCount64();
                 // Let the game advance from the model-build frame before exposing it.
-                // Keep the spinner only if the asynchronous wait already showed it.
+                // Keep the spinner visible until construction and painting finish.
                 const bool held =
                     (revealScreen == screen) || overlayShown || SetLoading(screen, false, false);
                 capturedPaint = false;
@@ -330,10 +330,6 @@ void Draw(void* mgr) {
                 if (capturedPaint) {
                     paintPhase = {job, captured, screen};
 
-                    if (!overlayShown && GetTickCount64() - job.started >= 45) {
-                        overlayShown = SetLoading(screen, true, false);
-                        began = now;
-                    }
                     // Present a real intermediate frame instead of holding a
                     // fixed-duration animation. Advance the ring for that frame.
                     if (overlayShown) {

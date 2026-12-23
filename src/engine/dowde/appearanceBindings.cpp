@@ -242,7 +242,7 @@ void Arm(bool nativeTest) {
     loadScheme = reinterpret_cast<LoadSchemeFn>(image + 0xC03AA0);
     appearanceThread = GetCurrentThreadId();
 
-    // Runtime has already opted this mount in with a complete asset index or a test profile.
+    // Runtime has already opted this mount in through its Painter integration or a test profile.
     reuseEnabled = true;
 
     if (lifecycleVerified) {

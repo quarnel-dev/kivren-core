@@ -3,6 +3,7 @@
 #include <shellapi.h>
 #include <cwchar>
 #include "core/config.hpp"
+#include "modules/loadingIndicator/spinner.hpp"
 
 namespace kivren::core {
 
@@ -32,6 +33,19 @@ bool IsFile(const wchar_t* path) {
 
 bool FitsPath(int length) {
     return length > 0 && length < 1024;
+}
+
+bool HasSpinnerAssets(const wchar_t* overlay) {
+    for (unsigned frame = 0; frame < kivren::loadingIndicator::kFrames; ++frame) {
+        wchar_t texture[1024]{};
+
+        if (!FitsPath(std::swprintf(texture, 1024, L"%ls\\art\\ui\\textures\\kivren_spinner_%02u.tga",
+                                    overlay, frame)) || !IsFile(texture)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void ReadPrewarmOption(const wchar_t* module, ModOptions& options) {
@@ -133,8 +147,9 @@ ModOptions ReadModOptions(const char* moduleName) {
     }
 
     const auto overlayAttributes = GetFileAttributesW(options.overlay);
-    options.painterAssets = IsFile(options.index) && overlayAttributes != INVALID_FILE_ATTRIBUTES &&
-                            (overlayAttributes & FILE_ATTRIBUTE_DIRECTORY);
+    options.painterAssets = overlayAttributes != INVALID_FILE_ATTRIBUTES &&
+                            (overlayAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                            (HasSpinnerAssets(options.overlay) || IsFile(options.index));
     return options;
 }
 
