@@ -85,6 +85,19 @@ bool Count(const EngineVector& v, size_t& count) {
 }
 
 void Log(const char* event, size_t count, unsigned long long us) {
+    if (std::strstr(event, "failed") || std::strstr(event, "uncertain") ||
+        std::strstr(event, "unavailable") || !std::strcmp(event, "unknown_build") ||
+        std::strstr(event, "not_connected")) {
+        core::LogError("Catalogue", event);
+    }
+
+    if (!std::strcmp(event, "first_hit") || !std::strcmp(event, "first_native") ||
+        !std::strcmp(event, "prewarm_ready")) {
+        char summary[160]{};
+        std::snprintf(summary, sizeof(summary), "%s: %zu maps, %llu us", event, count, us);
+        core::LogPerformance("Catalogue", summary);
+    }
+
     if (logFile == INVALID_HANDLE_VALUE)
         return;
 

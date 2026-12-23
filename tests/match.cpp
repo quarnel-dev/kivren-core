@@ -2,6 +2,7 @@
 #include "modules/match/loadingMarkers.hpp"
 #include "modules/match/resourceCache.hpp"
 #include "modules/match/runtime.hpp"
+#include "core/logFiles.hpp"
 #include <iostream>
 
 namespace {
@@ -14,6 +15,35 @@ using kivren::vfs::ByteBuffer;
 void check(bool value, const char* message) {
     if (!value) {
         throw std::runtime_error(message);
+    }
+}
+
+void testDiagnostics() {
+    namespace core = kivren::core;
+    const auto token = "diagnostic-test-" + std::to_string(GetCurrentProcessId()) + "-" +
+                       std::to_string(GetTickCount64());
+    core::LogPerformance("Test", token.c_str());
+    core::LogError("Test", token.c_str());
+
+    wchar_t executable[1024]{};
+    const auto size = GetModuleFileNameW(nullptr, executable, 1024);
+    check(size && size < 1024, "Cannot resolve diagnostic test executable");
+
+    const auto directory = fs::path(executable).parent_path() / ".kivren" / "Logs";
+
+    for (const auto* filename : {"Performance.log", "Errors.log"}) {
+        std::ifstream input(directory / filename);
+        check(input.good(), "Cannot open the diagnostic log");
+
+        std::string line;
+        bool found = false;
+        while (std::getline(input, line)) {
+            if (line.find("[Test] " + token) != std::string::npos) {
+                found = line.find("[pid=") != std::string::npos;
+            }
+        }
+
+        check(found, "Timestamped diagnostic event not recorded as a line");
     }
 }
 
@@ -236,6 +266,7 @@ void testCache(const fs::path& directory) {
 } // namespace
 
 int main() try {
+    testDiagnostics();
     testEvents();
     testLoadingMarkers();
     testArchive();
@@ -253,7 +284,7 @@ int main() try {
 
     fs::remove(scratch);
     std::cout
-        << "PASS markers, WHE, paths, SGA CRC/priority, Zstd, profile isolation, cache repair\n";
+        << "PASS diagnostics, markers, WHE, paths, SGA CRC/priority, Zstd, profile isolation, cache repair\n";
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
 

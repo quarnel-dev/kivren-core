@@ -2,10 +2,16 @@
 #include "session.hpp"
 #include "core/logFiles.hpp"
 
+#include <cstring>
+
 namespace kivren::match::detail {
 
 void note(const char* label, uint64_t ram, uint64_t hits, uint64_t disk, uint64_t staged,
           uint64_t extra) noexcept {
+    if (!std::strcmp(label, "no-log") || !std::strcmp(label, "worker-error")) {
+        core::LogError("Match", label);
+    }
+
     HANDLE log = kivren::core::OpenDiagnosticLog(L"Match.log");
 
     if (log == INVALID_HANDLE_VALUE) {
@@ -27,6 +33,29 @@ void note(const char* label, uint64_t ram, uint64_t hits, uint64_t disk, uint64_
 }
 
 void metrics(const char* stage, const MatchSession& session, unsigned count) noexcept {
+    if (!std::strcmp(stage, "complete")) {
+        char summary[256]{};
+        std::snprintf(summary, sizeof(summary),
+                      "Resource loading complete: cache hits=%u, archive reads=%u, loose reads=%u, "
+                      "RAM hits=%u, resource cache=%llu bytes, prefetched=%u, used=%u",
+                      session.cache.hits, session.source.archiveHits, session.source.diskHits,
+                      session.ramHits, session.cache.occupied, session.ahead.published.load(),
+                      session.ahead.used);
+        core::LogPerformance("Match", summary);
+    }
+
+    if (!std::strcmp(stage, "cache-failed")) {
+        core::LogError("Match", "Resource cache could not be saved; source data remains available");
+    }
+
+    if ((!std::strcmp(stage, "cache-ok") || !std::strcmp(stage, "cache-failed")) &&
+        session.cache.corrupt) {
+        char summary[128]{};
+        std::snprintf(summary, sizeof(summary), "%u invalid cache entries encountered",
+                      session.cache.corrupt);
+        core::LogError("Match", summary);
+    }
+
     HANDLE log = kivren::core::OpenDiagnosticLog(L"Match.log");
 
     if (log == INVALID_HANDLE_VALUE) {

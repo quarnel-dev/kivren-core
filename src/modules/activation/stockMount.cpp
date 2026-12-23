@@ -25,7 +25,13 @@ DWORD activationThread;
 bool wrapped;
 
 void Trace(const char* line, std::size_t = 0, unsigned long long = 0) {
-    auto log = core::OpenDiagnosticLog(L"Core03Loader.log");
+    if (std::strstr(line, "failed") || std::strstr(line, "uncertain") ||
+        std::strstr(line, "lost") || !std::strcmp(line, "vfs.stock-fallback") ||
+        !std::strcmp(line, "vfs.stock-not-armed")) {
+        core::LogError("Activation", line);
+    }
+
+    auto log = core::OpenDiagnosticLog(L"Activation.log");
 
     if (log == INVALID_HANDLE_VALUE) {
         return;
@@ -91,12 +97,16 @@ bool StartStockMount(ActivationConfig&& config, CreateDiskSource stock) {
     auto* image = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
 
     if (!engine::dowde::Matches(image, fsBindings::hostTimestamp, fsBindings::hostImageSize)) {
+        Trace("vfs.stock-unsupported-build");
+        core::LogError("Activation", "Stock-mount binding skipped: unsupported game build");
         return false;
     }
 
     auto imported = *reinterpret_cast<CreateDiskSource*>(image + fsBindings::stockDataSourceImport);
 
     if (imported != stock) {
+        Trace("vfs.stock-import-mismatch");
+        core::LogError("Activation", "Stock-mount binding skipped: import mismatch");
         return false;
     }
 

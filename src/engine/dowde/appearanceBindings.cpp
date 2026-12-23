@@ -26,6 +26,12 @@ DWORD appearanceThread;
 bool lifecycleVerified;
 
 void Log(const char* event, const void* ptr, const char* model, long long elapsed) {
+    if (std::strstr(event, "failed") || std::strstr(event, "uncertain") ||
+        std::strstr(event, "lost") || std::strstr(event, "not_armed") ||
+        !std::strcmp(event, "unknown_build")) {
+        core::LogError("PainterScene", event);
+    }
+
     if (logFile == INVALID_HANDLE_VALUE)
         return;
 

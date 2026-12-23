@@ -50,6 +50,15 @@ template <class T> T Get(HMODULE mod, const char* name) {
 } // namespace
 
 void Log(const char* line) {
+    if (std::strstr(line, "fallback") || std::strstr(line, "failed") ||
+        std::strstr(line, "uncertain") || std::strstr(line, "lost")) {
+        char event[256]{};
+        const auto length = std::strcspn(line, "\r\n");
+        const auto copied = length < sizeof(event) - 1 ? length : sizeof(event) - 1;
+        std::memcpy(event, line, copied);
+        core::LogError("PainterPreview", event);
+    }
+
     if (logFile == INVALID_HANDLE_VALUE)
         return;
 

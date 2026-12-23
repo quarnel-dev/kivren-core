@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstdio>
+#include <cstring>
 #include "core/logFiles.hpp"
 #include "engine/dowde/buildCheck.hpp"
 #include "engine/dowde/filesystemBindings.hpp"
@@ -38,7 +39,13 @@ void logActivation(const char* event) {
         cache.scanMs, cache.readyMs, stats.diskFallbacks, cache.learned, cache.waitMs,
         cache.sourceReads, cache.packReads);
 
-    auto log = core::OpenDiagnosticLog(L"Core03Loader.log");
+    if (!std::strcmp(event, "unsupported") || !std::strcmp(event, "missing-api") ||
+        !std::strcmp(event, "missing-root") || !std::strcmp(event, "failed") ||
+        !std::strcmp(event, "retained")) {
+        core::LogError("Activation", event);
+    }
+
+    auto log = core::OpenDiagnosticLog(L"Activation.log");
 
     if (log == INVALID_HANDLE_VALUE) {
         return;
@@ -84,7 +91,12 @@ void StartActivation(const char* name) {
     auto config = ReadActivationConfig(name);
 
     if (!config) {
+        logActivation("config-unavailable");
         return;
+    }
+
+    if (!config->vfsEnabled) {
+        logActivation("vfs-disabled");
     }
 
     if (config->stockProfile) {

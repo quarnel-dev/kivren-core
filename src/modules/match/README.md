@@ -36,6 +36,6 @@ SGA support is limited to the validated mount layout in `profile.cpp`. Conflicts
 
 ## Diagnostics and tests
 
-Read `Match.log` in the standard Kivren diagnostics directory. The `summary` line reports cumulative counters. Compare `ahead` with `used` to see how many prepared resources the game consumed. `whe_bytes` counts unique WHE input. `fetch_bytes` includes the gaps read between entries. `arc_us` is accumulated foreground archive time. It does not measure total phase duration.
+Read `Match.log` in `.kivren/Logs/` (or `%LOCALAPPDATA%/Kivren/Logs/`). `Performance.log` contains the human-readable stage durations and resource counts; `Errors.log` records significant failures. The `summary` line reports cumulative counters. Compare `ahead` with `used` to see how many prepared resources the game consumed. `whe_bytes` counts unique WHE input. `fetch_bytes` includes the gaps read between entries. `arc_us` is accumulated foreground archive time. It does not measure total phase duration.
 
 Build in the default output directory, then run `tests\run.cmd` from the project root. The test uses a temporary fixture under `build/tests` and does not require the game. It exercises phase markers, deduplication, path filtering, SGA checksums and overlap fallback, cache isolation, invalidation, and repair of a damaged segment header. The cache test requires enough free memory for the production staging policy.

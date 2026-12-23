@@ -39,7 +39,13 @@ list when Skirmish first opens instead of during mod activation.
 
 ## Diagnostics
 
-Logs live in `.kivren/` next to `W40k.exe`, with `%LOCALAPPDATA%/Kivren/` as a fallback.
+Logs live in `.kivren/Logs/` next to `W40k.exe`, with `%LOCALAPPDATA%/Kivren/Logs/` as a fallback. They are local files and are never uploaded automatically.
+
+- `Performance.log`: readable catalogue, activation and match timings and resource counts.
+- `Errors.log`: important feature failures and cache errors, created when such an event occurs.
+- `Activation.log`, `Match.log`, `ModuleLifetime.log`, `Kivren-catalogue.csv`, `PainterPreview.log` and `PainterScene.log`: detailed module diagnostics, generated when the respective feature runs.
+
+Activation timing starts at the resource mount and ends when Kivren observes the player-profile marker; it is not the full game startup time. Match stage durations come from the game log; missing markers are reported as incomplete rather than estimated.
 
 ## Roadmap
 

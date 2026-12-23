@@ -46,6 +46,12 @@ using SoundManagerFn = void* (*)();
 SoundManagerFn getSoundManager;
 
 void Trace(const char* line, std::size_t = 0, unsigned long long = 0) {
+    if (std::strstr(line, "failed") || std::strstr(line, "refused") ||
+        std::strstr(line, "uncertain") || std::strstr(line, "lost") ||
+        std::strstr(line, "unavailable")) {
+        kivren::core::LogError("Core", line);
+    }
+
     const auto file = kivren::core::OpenDiagnosticLog(L"ModuleLifetime.log");
 
     if (file == INVALID_HANDLE_VALUE)
@@ -139,8 +145,13 @@ namespace kivren::core {
 void InstallFeatures() {
     image = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
 
-    if (!Matches(image, 0x6b112a2b, 0x18ed000) || attachedModule)
+    if (attachedModule)
         return;
+
+    if (!Matches(image, 0x6b112a2b, 0x18ed000)) {
+        LogError("Core", "Unsupported game build; Kivren features skipped");
+        return;
+    }
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(&InstallFeatures), &self))

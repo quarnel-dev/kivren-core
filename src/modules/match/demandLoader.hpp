@@ -26,6 +26,8 @@ class Loader {
     bool menu = false;
     ULONGLONG nextPoll = 0;
     ULONGLONG startedAt = 0;
+    const ULONGLONG activationStartedAt = GetTickCount64();
+    bool activationReported = false;
     void prepare(bool idle);
     void end(bool success) noexcept;
     unsigned milestones[7]{};

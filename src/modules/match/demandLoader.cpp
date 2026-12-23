@@ -1,6 +1,9 @@
 #include "demandLoader.hpp"
 #include "runtime.hpp"
+#include "core/logFiles.hpp"
 #include "vfs/inventory.hpp"
+
+#include <cstdio>
 
 namespace kivren::match {
 
@@ -56,6 +59,16 @@ void Loader::end(bool success) noexcept {
 void Loader::recordMilestone(detail::LoadingMarker marker, const std::string& line) {
     using detail::LoadingMarker;
 
+    if (marker == LoadingMarker::profile && !activationReported) {
+        activationReported = true;
+
+        char summary[160]{};
+        std::snprintf(summary, sizeof(summary),
+                      "Resource mount to player-profile marker observed: %llu ms",
+                      GetTickCount64() - activationStartedAt);
+        core::LogPerformance("Activation", summary);
+    }
+
     if (marker > LoadingMarker::ready) {
         return;
     }
@@ -90,6 +103,31 @@ void Loader::recordMilestone(detail::LoadingMarker marker, const std::string& li
                      elapsed(LoadingMarker::models), elapsed(LoadingMarker::colours),
                      elapsed(LoadingMarker::events), elapsed(LoadingMarker::simVis),
                      elapsed(LoadingMarker::ready));
+        // The performance report uses durations between the game log markers.
+        const auto models = elapsed(LoadingMarker::models);
+        const auto colours = elapsed(LoadingMarker::colours);
+        const auto events = elapsed(LoadingMarker::events);
+        const auto simVis = elapsed(LoadingMarker::simVis);
+        const auto ready = elapsed(LoadingMarker::ready);
+
+        if (line.find("Local player") != line.npos) {
+            char summary[256]{};
+
+            if (milestones[2] && milestones[3] && milestones[4] && milestones[5] &&
+                models <= colours && colours <= events && events <= simVis && simVis <= ready) {
+                std::snprintf(summary, sizeof(summary),
+                              "Loaded in %u ms; preparation=%u ms, models=%u ms, colours=%u ms, "
+                              "events=%u ms, sim-vis=%u ms",
+                              ready, models, colours - models, events - colours,
+                              simVis - events, ready - simVis);
+            } else {
+                std::snprintf(summary, sizeof(summary),
+                              "Loaded in %u ms; incomplete phase markers", ready);
+            }
+
+            core::LogPerformance("Match", summary);
+        }
+
         milestones[0] = 0;
     }
 }
