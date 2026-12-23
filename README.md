@@ -2,6 +2,8 @@
 
 Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It adds performance improvements and integration points for mods without modifying the game executable.
 
+See the [documentation](docs/README.md) for installation, configuration, mod integration and technical details.
+
 ## What it does
 
 - **Mod activation:** VFS caches loose RGD data so compatible mods load faster on later activations.
@@ -33,9 +35,9 @@ Kivren stores eligible loose match resources in `.kivren/Cache/Resources/v1/` ne
 For large map packs, set `PrewarmMaps = 0` under `[kivren]` to build the map
 list when Skirmish first opens instead of during mod activation.
 
-- **Map search:** add `editKivrenMapSearch`, `btnKivrenClearSearch` and `artKivrenSearchHint` to the Skirmish setup screen.
-- **Army Painter:** provide `PainterAssets.tsv` next to the `.module` file and a `Mod/Data` overlay in the same mod folder.
-- **Animated loading indicator:** in addition to the Army Painter assets, the screen needs `artKivrenSpinner`, `txtKivrenLoadingModel` and the stock `custPreviewDisplay`. Supply frames `kivren_spinner_00.tga` through `kivren_spinner_11.tga` under `art/ui/textures/`.
+- **Map controls:** add the optional search and clear widgets, the native player-count selector, or the random-map button to the Skirmish setup screen. See the [map controls integration example](examples/map-controls/README.md) for a ready-to-copy screen fragment and texture assets.
+- **Army Painter:** optional integration for user-installed mods; place the loading indicator textures in the mod's `Mod/Data` overlay.
+- **Animated loading indicator:** the screen needs `artKivrenSpinner`, `txtKivrenLoadingModel` and the stock `custPreviewDisplay`. Supply frames `kivren_spinner_00.tga` through `kivren_spinner_11.tga` under `art/ui/textures/`.
 
 ## Diagnostics
 
@@ -49,9 +51,10 @@ Activation timing starts at the resource mount and ends when Kivren observes the
 
 ## Roadmap
 
-- Expand support for additional archive layouts.
-- Improve timing logs and show why an individual feature was skipped.
-- Expand testing across mod layouts, campaigns and multiplayer; tighten resource limits and fallback behavior.
+- Investigate simulation bottlenecks in large battles while preserving gameplay behavior and determinism.
+- Improve Army Painter model loading and resource preparation through VFS.
+- Extend VFS support to more resource types and archive layouts, including first-load performance.
+- Improve diagnostics, compatibility checks and resource limits.
 
 ## Build
 

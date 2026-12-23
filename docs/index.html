@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Kivren Core · Documentation</title>
+  <!-- Generated from Markdown. Rebuild with tools/build-docs.ps1. -->
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #161616;
+      --sidebar-width: 220px;
+      --raised: #202020;
+      --hover: #252525;
+      --text: #e4e4e4;
+      --muted: #a4a4a4;
+      --faint: #8d8d8d;
+      --border: #343434;
+      --link: #9abcf0;
+      --active: #242d3a;
+      --code: #d7d7d7;
+      --focus: #a8c7f5;
+      --header-height: 56px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: calc(var(--header-height) + 24px); }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font: 16px/1.65 "Segoe UI", system-ui, sans-serif;
+    }
+
+    button, input { font: inherit; }
+    a { color: var(--link); text-underline-offset: 3px; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+
+    .header {
+      height: var(--header-height);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding-inline: 24px;
+      background: var(--background);
+    }
+
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      color: var(--text);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand strong { font-size: 15px; font-weight: 650; }
+    .brand:hover { text-decoration: none; }
+    .version { color: var(--faint); font-size: 12px; }
+    .header-spacer { flex: 1; }
+
+    .menu-button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex: 0 0 32px;
+      width: 32px;
+      height: 32px;
+      border-radius: 3px;
+    }
+
+    .menu-button:hover { background: var(--hover); color: var(--text); }
+    .menu-button { display: none; }
+    .menu-button .close-icon { display: none; }
+
+    .search { position: relative; width: min(320px, 30vw); }
+    .search svg { position: absolute; top: 9px; left: 10px; color: var(--faint); pointer-events: none; }
+
+    .search input {
+      width: 100%;
+      height: 34px;
+      color: var(--text);
+      background: var(--raised);
+      border: 1px solid var(--border);
+      padding: 5px 12px 5px 33px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .search input::placeholder { color: var(--muted); }
+    .search input:focus { border-color: var(--link); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 190px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: var(--header-height);
+      align-self: start;
+      height: calc(100dvh - var(--header-height));
+      overflow: auto;
+      background: var(--background);
+      padding: 25px 20px 28px 24px;
+    }
+
+    nav .group {
+      margin: 26px 0 8px;
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    nav .group:first-child { margin-top: 0; }
+
+    nav a {
+      display: block;
+      padding: 6px 11px;
+      border-left: 1px solid var(--border);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      line-height: 20px;
+    }
+
+    nav a:hover { color: var(--text); background: var(--hover); text-decoration: none; }
+
+    nav a[aria-current="page"] {
+      color: var(--link);
+      border-left: 2px solid var(--link);
+      padding-left: 10px;
+      background: var(--active);
+      font-weight: 600;
+    }
+
+    .main { min-width: 0; padding: 43px clamp(32px, 5vw, 72px) 64px; }
+    .breadcrumb { display: none; }
+    article, .page-footer, .search-results { max-width: 760px; margin-inline: auto; }
+
+    h1 { font-size: 32px; line-height: 1.24; margin: 0 0 23px; letter-spacing: -.025em; font-weight: 600; }
+    h2 { font-size: 24px; line-height: 1.3; margin: 33px 0 12px; letter-spacing: -.012em; font-weight: 600; }
+    h3 { font-size: 18px; line-height: 1.4; margin: 25px 0 10px; font-weight: 600; }
+    p { margin: 13px 0 17px; }
+    ul, ol { padding-left: 24px; margin: 12px 0 20px; }
+    li { margin: 6px 0; }
+    li::marker { color: var(--faint); }
+    article a { text-decoration-color: var(--link); }
+    article a:hover { text-decoration-thickness: 2px; }
+
+    code {
+      font: .85em/1.6 Consolas, "Cascadia Code", monospace;
+      color: var(--code);
+      background: var(--raised);
+      padding: 2px 4px;
+      border-radius: 3px;
+      overflow-wrap: anywhere;
+    }
+
+    pre {
+      margin: 18px 0 24px;
+      padding: 15px 18px;
+      overflow-x: auto;
+      background: var(--raised);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      line-height: 1.5;
+    }
+
+    pre code { background: transparent; padding: 0; white-space: pre; overflow-wrap: normal; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 20px 0 24px; }
+    .table-wrap { overflow-x: auto; }
+    th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+    th { background: var(--raised); font-weight: 600; border-top: 1px solid var(--border); }
+    td { overflow-wrap: anywhere; }
+    th:first-child, td:first-child { padding-left: 10px; }
+    td:first-child code { white-space: nowrap; overflow-wrap: normal; }
+
+    .toc {
+      position: sticky;
+      top: var(--header-height);
+      align-self: start;
+      padding: 47px 18px 28px 0;
+      max-height: calc(100dvh - var(--header-height));
+      overflow: auto;
+    }
+
+    .toc-title { color: var(--text); font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+
+    .toc a {
+      display: block;
+      padding: 5px 0 5px 11px;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .toc a:hover { color: var(--link); border-color: var(--link); }
+    .toc a.level-3 { padding-left: 23px; }
+
+    .page-footer {
+      margin-top: 44px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--faint);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .page-footer a { color: var(--link); text-decoration: none; }
+    .page-footer a:hover { text-decoration: underline; }
+    .page-footer #source-link { color: var(--muted); }
+    .page-footer #next-page { margin-left: auto; }
+
+    .result {
+      display: block;
+      border-bottom: 1px solid var(--border);
+      padding: 15px 0 20px;
+      text-decoration: none;
+    }
+
+    .result strong { color: var(--link); font-size: 16px; }
+    .result p { font-size: 14px; line-height: 1.6; color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+    .result:hover strong { text-decoration: underline; }
+    .result:hover { text-decoration: none; }
+
+    @media (max-width: 1060px) {
+      :root { --sidebar-width: 210px; }
+      .layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+      .toc { display: none; }
+    }
+
+    @media (max-width: 700px) {
+      :root { --header-height: 52px; }
+      .header { padding: 0 12px; gap: 10px; }
+      .header-spacer { flex: 1; }
+      .version { display: none; }
+      .brand strong { font-size: 14px; }
+      .search { width: min(240px, 42vw); min-width: 106px; }
+      .search input { font-size: 12px; padding-right: 6px; }
+      .menu-button { display: grid; }
+      .layout { display: block; }
+
+      .sidebar {
+        display: none;
+        position: fixed;
+        top: var(--header-height);
+        left: 0;
+        width: 100%;
+        height: calc(100dvh - var(--header-height));
+        z-index: 19;
+        overscroll-behavior: contain;
+      }
+
+      .sidebar.open { display: block; }
+      .sidebar.open ~ .main { visibility: hidden; }
+      body:has(.sidebar.open) { overflow: hidden; }
+      .menu-button[aria-expanded='true'] .menu-icon { display: none; }
+      .menu-button[aria-expanded='true'] .close-icon { display: block; }
+      .main { padding: 29px 20px 40px; }
+      h1 { font-size: 27px; }
+      h2 { font-size: 22px; }
+      table { min-width: 500px; }
+      th, td { padding: 8px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <button class="menu-button" id="menu-button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">
+      <svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <svg class="close-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+    <a class="brand" href="#doc-overview"><strong>Kivren Core</strong><span class="version">0.3.0</span></a>
+<span class="header-spacer"></span>
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        <input id="search" type="search" placeholder="Search docs" aria-label="Search documentation" aria-keyshortcuts="/" title="Search documentation (/)" autocomplete="off">
+      </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+
+      <nav id="navigation" aria-label="Documentation sections">
+<div class="group">Getting started</div>
+<a href="#doc-overview">Overview</a>
+<a href="#doc-installation">Installation</a>
+<a href="#doc-configuration">Configuration</a>
+<a href="#doc-features">Game features</a>
+<div class="group">Mod development</div>
+<a href="#doc-modding">Mod integration</a>
+<a href="#doc-examples">Examples</a>
+<a href="#doc-caching">VFS and caches</a>
+<a href="#doc-architecture">Architecture</a>
+<a href="#doc-match">Match loader</a>
+<div class="group">Maintenance</div>
+<a href="#doc-diagnostics">Diagnostics</a>
+<a href="#doc-benchmarks">Benchmarks</a>
+<a href="#doc-development">Build and test</a>
+
+      </nav>
+
+    </aside>
+    <main class="main" id="main">
+      <div class="breadcrumb"><span>Docs</span><span aria-hidden="true">/</span><span id="breadcrumb">Overview</span></div>
+      <div id="pages">
+<article id="doc-overview" data-title="Overview" data-source="README.md">
+<h1 id="doc-overview--kivren-core">Kivren Core</h1>
+<p>Kivren Core is a native C++ module for Dawn of War: Definitive Edition. It improves mod activation, match loading and offline Skirmish, and provides optional interface integration points for mods.</p>
+<p>This documentation covers version 0.3.0.</p>
+<h2 id="doc-overview--getting-started">Getting started</h2>
+<ul>
+<li><a href="#doc-installation">Installation and compatibility</a>: load Kivren alongside an existing mod.</li>
+<li><a href="#doc-configuration">Module configuration</a>: select which optimizations are enabled.</li>
+<li><a href="#doc-features">Skirmish and Army Painter</a>: use the new in-game features.</li>
+</ul>
+<h2 id="doc-overview--mod-development">Mod development</h2>
+<ul>
+<li><a href="#doc-modding">Screen and asset integration</a>: add the supported controls to your own screens.</li>
+<li><a href="#doc-examples">Integration examples</a>: copy configuration and example screens into a mod.</li>
+<li><a href="#doc-caching">VFS and resource caches</a>: understand persistent caches, read-ahead and fallback.</li>
+<li><a href="#doc-architecture">Architecture</a>: see the module layout and lifecycle.</li>
+<li><a href="#doc-match">Match loader</a>: read the implementation notes on match loading.</li>
+</ul>
+<h2 id="doc-overview--maintenance">Maintenance</h2>
+<ul>
+<li><a href="#doc-diagnostics">Diagnostics and performance measurements</a>: interpret logs and compare loading times.</li>
+<li><a href="#doc-benchmarks">Performance benchmarks</a>: recorded timings and A/B test procedure.</li>
+<li><a href="#doc-development">Building and testing</a>: compile and verify the core.</li>
+</ul>
+<p>The <a href="../README.md">project README</a> provides the feature overview. The <a href="index.html">HTML edition</a> can be opened locally without a server; see <a href="#doc-development--documentation">building the documentation</a> to regenerate it.</p>
+
+</article>
+<article id="doc-installation" data-title="Installation" data-source="installation.md" hidden>
+<h1 id="doc-installation--installation-and-compatibility">Installation and compatibility</h1>
+<p>Kivren Core is a native Windows x64 module for Dawn of War: Definitive Edition (DoW DE). It is loaded through the game's existing mod interface, not by an external injector. It does not replace the game executable or the stock DXP3Mod.dll.</p>
+<h2 id="doc-installation--install">Install</h2>
+<ol>
+<li><p>Close the game.</p>
+</li>
+<li><p>Place <code>Kivren.dll</code> in the game directory next to <code>W40k.exe</code>.</p>
+</li>
+<li><p>Back up the target mod's <code>.module</code> descriptor. In its existing <code>[global]</code> section, set <code>DllName = Kivren</code>:</p>
+<pre><code class="language-ini">[global]
+DllName = Kivren
+</code></pre>
+<p>Keep the other descriptor entries, including the mod's data paths and dependencies.</p>
+</li>
+<li><p>Launch the game normally and select the mod in the Mods menu.</p>
+</li>
+</ol>
+<p>This is an opt-in change to an individual mod. Do not edit the base game's module descriptor. If a mod already requires a custom native DLL, replacing its DllName may remove that DLL's functionality; compatibility must be established separately.</p>
+<h2 id="doc-installation--compatibility">Compatibility</h2>
+<p>Version 0.3.0 was tested on DoW DE 2.11.1.1 (Windows x64), including Ultimate Apocalypse, Unification and DoW: Rewired in offline Skirmish. Native bindings are specific to the game build; incompatible bindings are skipped rather than blindly installed.</p>
+<p>Features depend on the mod layout. Archive compression, resource priority, unsupported mounts and custom screens can affect which optimizations are available. The map catalogue and slot switching are designed for offline Skirmish. Full online matches and campaigns have not been comprehensively tested.</p>
+<h2 id="doc-installation--disable-or-uninstall">Disable or uninstall</h2>
+<ul>
+<li>To disable only the VFS optimization, set <code>VFS = 0</code> under <code>[kivren]</code> in the mod descriptor. Other compatible features remain available.</li>
+<li>To remove Kivren from a mod, close the game and restore that mod's original <code>DllName</code> value (or restore its backed-up descriptor).</li>
+<li>Remove <code>Kivren.dll</code> only after no installed mod needs it. Generated cache files can be removed separately; see <a href="#doc-caching">caching</a>.</li>
+</ul>
+<p>See <a href="#doc-configuration">configuration</a> for all user-facing options, and <a href="#doc-diagnostics">diagnostics</a> if a feature appears inactive.</p>
+
+</article>
+<article id="doc-configuration" data-title="Configuration" data-source="configuration.md" hidden>
+<h1 id="doc-configuration--module-configuration">Module configuration</h1>
+<p>Settings belong to the active mod's <code>.module</code> descriptor, not to a global Kivren configuration file. The section is optional.</p>
+<pre><code class="language-ini">[kivren]
+VFS = 1
+PrewarmMaps = 1
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VFS</code></td>
+<td><code>1</code></td>
+<td>Enables supported activation and match resource optimizations. Use <code>0</code> to return to stock file reads for these features.</td>
+</tr>
+<tr>
+<td><code>PrewarmMaps</code></td>
+<td><code>1</code></td>
+<td>Builds the offline Skirmish map catalogue during activation. Use <code>0</code> to build it when Skirmish first opens instead.</td>
+</tr>
+</tbody>
+</table>
+<p>Change settings while the game is closed. Neither setting changes the mod's original resources or gameplay rules. Disabling prewarming does not disable map caching; it changes when the catalogue is built.</p>
+<h2 id="doc-configuration--optional-integrations">Optional integrations</h2>
+<p>Map controls and the Army Painter loading indicator are detected by widget names. The optional Army Painter integration uses the mod's own loading indicator textures and screen widgets. See <a href="#doc-modding">modding</a>.</p>
+<h2 id="doc-configuration--legacy-descriptors">Legacy descriptors</h2>
+<p>The old <code>KMC2</code> setting is still recognized if <code>VFS</code> is absent; prefer <code>VFS</code> in new descriptors. <code>VFS</code> takes precedence when both are present. Legacy test layouts without stock DataFolder entries used <code>ActivationFolder</code> to locate a mounted data root. This is not required for normal stock-layout mods.</p>
+<p>Do not add alternate data paths merely to enable Kivren. Preserve the existing mod descriptor and its loading order.</p>
+
+</article>
+<article id="doc-features" data-title="Game features" data-source="features.md" hidden>
+<h1 id="doc-features--skirmish-and-army-painter">Skirmish and Army Painter</h1>
+<h2 id="doc-features--map-catalogue">Map catalogue</h2>
+<p>Kivren reuses the map list produced by the engine for offline Skirmish. By default, the first build happens during mod activation rather than on the first visit to Skirmish. The cached catalogue is kept in memory and released when the mod is deactivated. It is not a cache of map files on disk.</p>
+<p>A custom screen is not required for this optimization. To delay the initial catalogue build until Skirmish opens, use <code>PrewarmMaps = 0</code>.</p>
+<h2 id="doc-features--map-search-player-count-and-random-selection">Map search, player count and random selection</h2>
+<p>Mods that supply the optional map controls can let players search by map name, filter by the actual number of player slots, and select a random map from the matching results.</p>
+<p>Search and slot filters work together. Clearing the search does not reset the player-count filter. Random selects a map without starting a match and does nothing if there are no matching maps. The player-count filter uses the map metadata rather than numbers in the map's display name.</p>
+<p>See <a href="#doc-modding">screen integration</a> if these controls are not provided by a mod.</p>
+<h2 id="doc-features--move-to-this-slot">Move to this slot</h2>
+<p>In a supported offline Skirmish lobby, open the target computer player's dropdown and select <strong>Move to this slot</strong>. The human player moves to that slot, retaining faction and paint scheme. The slot determines the new team according to the lobby's assignment. Rematch handling restores the human role when returning through <strong>Play Again</strong>.</p>
+<p>This feature is scoped to the offline lobby. It is not a multiplayer slot-management feature.</p>
+<h2 id="doc-features--army-painter">Army Painter</h2>
+<p>Compatible mods can read preview assets ahead of time and reuse commander appearances. The optional animated loading indicator presents feedback while the preview model is loading; it is not itself a loading optimization.</p>
+<p>See <a href="#doc-modding">modding</a> for the optional loading indicator integration.</p>
+
+</article>
+<article id="doc-modding" data-title="Mod integration" data-source="modding.md" hidden>
+<h1 id="doc-modding--mod-integration">Mod integration</h1>
+<p>Use the ordinary mod descriptor to load Kivren. The core provides native behavior, while a mod controls its own screen layout, textures and styling. No Lua or C++ code is needed for the screen integrations below.</p>
+<p>The offline map catalogue and the supported resource optimizations do not depend on these optional widgets.</p>
+<p>For ready-to-copy settings and screen files, see <a href="#doc-examples">integration examples</a>.</p>
+<h2 id="doc-modding--skirmish-map-controls">Skirmish map controls</h2>
+<p>Open the mod's <code>art/ui/screens/skirmishgamesetup.screen</code>. Add the controls under <code>grpMapList.Children</code>, alongside the existing map TextListBox. Do not replace the stock list.</p>
+<table>
+<thead>
+<tr>
+<th>Widget name</th>
+<th>Type</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>editKivrenMapSearch</code></td>
+<td><code>EditText</code></td>
+<td>Search input and required anchor for the map controls.</td>
+</tr>
+<tr>
+<td><code>btnKivrenClearSearch</code></td>
+<td><code>Button</code></td>
+<td>Clears the search.</td>
+</tr>
+<tr>
+<td><code>artKivrenSearchHint</code></td>
+<td><code>ArtLabel</code></td>
+<td>Placeholder when the search is empty and unfocused.</td>
+</tr>
+<tr>
+<td><code>artKivrenEmptyCaret</code></td>
+<td><code>ArtLabel</code></td>
+<td>Optional visual caret for an empty focused input.</td>
+</tr>
+<tr>
+<td><code>cmbKivrenMapPlayers</code></td>
+<td><code>ComboBox</code></td>
+<td>Native player-count selector populated by Kivren.</td>
+</tr>
+<tr>
+<td><code>btnKivrenRandomMap</code></td>
+<td><code>Button</code></td>
+<td>Selects a random visible map.</td>
+</tr>
+</tbody>
+</table>
+<p>Only the search input is required to attach the optional controls. The others can be omitted. Keep their names and types unchanged; use your own layouts, textures and presentation states.</p>
+<p>For the player-count selector, preserve the native ComboBox's ListBox, Label and ArrowButton structure. The dropdown is populated by the core, so no Lua table of player counts is needed. Avoid placing decorative ArtLabels over interactive hit areas. The placeholder and empty caret should be passive labels and should not receive input.</p>
+<p>The controls are attached to a verified offline map-list path. Do not assume that copying these widgets into a multiplayer screen automatically enables them there.</p>
+<h2 id="doc-modding--army-painter-integration">Army Painter integration</h2>
+<p>Army Painter integration is optional. For user-installed mods, place the loading indicator textures in the mod's existing loose data directory. Kivren can warm loose preview models and animations; assets it cannot warm are loaded normally by the engine.</p>
+<h3 id="doc-modding--animated-loading-indicator">Animated loading indicator</h3>
+<p>In the relevant Army Painter screen, retain the stock <code>custPreviewDisplay</code> and add:</p>
+<ul>
+<li><code>artKivrenSpinner</code> for the animation.</li>
+<li><code>txtKivrenLoadingModel</code> for its loading message.</li>
+</ul>
+<p>Supply twelve textures named <code>kivren_spinner_00.tga</code> through <code>kivren_spinner_11.tga</code> in <code>art/ui/textures/</code>. Use the mod's own styling and assets.</p>
+<h2 id="doc-modding--testing-an-integration">Testing an integration</h2>
+<p>Check first opening Skirmish, changing maps, empty search and no matches, selecting a map after filtering, starting and leaving a battle, Play Again, and returning to the base game. Check different screen sizes and localized labels if the mod supports them.</p>
+
+</article>
+<article id="doc-examples" data-title="Examples" data-source="examples.md" hidden>
+<h1 id="doc-examples--integration-examples">Integration examples</h1>
+<p>These examples target Dawn of War: Definitive Edition 2.11.1.1 and Kivren Core 0.3.0. Keep the mod's existing resource paths, dependencies and screens.</p>
+<h2 id="doc-examples--enable-the-core">Enable the core</h2>
+<p>Place <code>Kivren.dll</code> next to <code>W40k.exe</code>. In your existing <code>.module</code> descriptor, set the following entry in the existing <code>[global]</code> section:</p>
+<pre><code class="language-ini">[global]
+DllName = Kivren
+</code></pre>
+<p>This is a fragment, not a complete module descriptor. Do not replace the mod's other <code>[global]</code> keys or use it for the vanilla game.</p>
+<p>The default configuration is:</p>
+<pre><code class="language-ini">[kivren]
+VFS = 1
+PrewarmMaps = 1
+</code></pre>
+<p>For example, to keep resource acceleration while deferring the catalogue build until Skirmish opens:</p>
+<pre><code class="language-ini">[kivren]
+VFS = 1
+PrewarmMaps = 0
+</code></pre>
+<p>To test stock resource reads with the other Kivren features still available:</p>
+<pre><code class="language-ini">[kivren]
+VFS = 0
+PrewarmMaps = 1
+</code></pre>
+<p>See <a href="#doc-configuration">module configuration</a> for details.</p>
+<h2 id="doc-examples--map-search-player-filter-and-random-map">Map search, player filter and random map</h2>
+<p>The repository includes a ready-to-copy Skirmish screen fragment and matching textures. The example was tested with DoW: Rewired on the final 0.3.0 build.</p>
+<ul>
+<li><a href="../examples/map-controls/README.md">Integration instructions</a></li>
+<li><a href="../examples/map-controls/MapControls.screen.inc">MapControls.screen.inc</a></li>
+<li><a href="../examples/map-controls/art/ui/textures/rewired/">Example textures</a></li>
+</ul>
+<p>Open the mod's <code>art/ui/screens/skirmishgamesetup.screen</code>, then copy the supplied entries into <code>grpMapList.Children</code> alongside the existing map list. Copy the example texture files into the corresponding data overlay directory. If you already have Kivren search widgets, replace the earlier entries instead of duplicating them.</p>
+<p>Kivren detects the search anchor and the optional controls by their widget names. The example uses its own styling; you can adjust coordinates, styles and textures for your own interface. Preserve the native ComboBox structure and stock map list.</p>
+<p>The map cache itself requires no custom screen. See <a href="#doc-modding">mod integration</a> for the full widget contract.</p>
+<h2 id="doc-examples--army-painter">Army Painter</h2>
+<p>For the optional Army Painter loading indicator, a user-installed mod uses the following layout:</p>
+<pre><code class="language-text">&lt;mod&gt;/
+  &lt;mod&gt;.module
+  Mod/
+    Data/
+      art/
+        ui/
+          textures/
+            kivren_spinner_00.tga
+            ...
+            kivren_spinner_11.tga
+</code></pre>
+<p>For the optional animation, provide the named textures and <code>artKivrenSpinner</code> / <code>txtKivrenLoadingModel</code> screen widgets alongside the stock <code>custPreviewDisplay</code>. See <a href="#doc-modding--army-painter-integration">Army Painter integration</a> for the detailed contract.</p>
+<h2 id="doc-examples--verify-the-example">Verify the example</h2>
+<p>Activate the mod through Mods. Open Skirmish, enter a search query, select a player count and click Random. Check that the selected map matches the filter. Start a match, return from it, and deactivate the mod. This exercises the supported offline path and confirms that the module releases its features on exit.</p>
+
+</article>
+<article id="doc-caching" data-title="VFS and caches" data-source="caching.md" hidden>
+<h1 id="doc-caching--vfs-and-resource-caches">VFS and resource caches</h1>
+<p>Kivren's virtual file system (VFS) accelerates resource access for supported mod layouts. It is integrated into the active mod's resource path, not a replacement for Windows' filesystem. The game still owns its resource streams, gameplay state and rendering.</p>
+<h2 id="doc-caching--cache-locations">Cache locations</h2>
+<p>Paths below are relative to the game directory.</p>
+<table>
+<thead>
+<tr>
+<th>Location</th>
+<th>Content</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.kivren/Cache/Mods/v2/</code></td>
+<td>KMC2 mod-activation cache (<code>.kmc</code> files)</td>
+<td>Persistent</td>
+</tr>
+<tr>
+<td><code>.kivren/Cache/Resources/v1/</code></td>
+<td>Match resource cache (<code>.krc</code> segments)</td>
+<td>Persistent</td>
+</tr>
+<tr>
+<td>In memory</td>
+<td>Offline map catalogue, match read-ahead and transient prepared data</td>
+<td>Active mod or loading session</td>
+</tr>
+</tbody>
+</table>
+<p>Activation cache files may use <code>%LOCALAPPDATA%/Kivren/Cache/Mods/v2/</code> when the game directory is not writable. The match resource cache uses the game directory. Diagnostic logs are separate from caches.</p>
+<h2 id="doc-caching--mod-activation-kmc2">Mod activation: KMC2</h2>
+<p>On supported layouts with loose attribute RGD files, Kivren indexes the data and builds a compressed cache automatically. KMC2 is the on-disk format signature; the file extension is <code>.kmc</code>. Blocks are 1 MiB before compression and use the game's zlib-ng codec. Inventory, index and block digests are used to detect outdated or damaged data.</p>
+<p>On later activations, the cache supplies eligible RGD bytes without opening every individual file for its contents. Unsupported data continues through the normal game filesystem. Mods with archived RGD data do not necessarily receive the same activation speedup as loose-RGD mods.</p>
+<p>An existing valid cache is not required to activate the mod. Cache creation can make the first run slower than repeat runs. Do not distribute generated KMC2 files as a required part of your mod.</p>
+<h2 id="doc-caching--match-loading">Match loading</h2>
+<p>The match loader can work on a supported archive-backed Data layout even when there is no loose attrib volume. It groups nearby SGA reads and prepares eligible effects, audio, textures and icons during loading. It also learns eligible loose resources and writes compressed persistent segments after a successful match loading session.</p>
+<p>The resource cache:</p>
+<ul>
+<li>Uses Zstandard level 3 for loose resource payloads.</li>
+<li>Validates source identity and metadata, and checks cached payload integrity.</li>
+<li>Excludes maps, team paint data and SGA payloads from persistent storage.</li>
+<li>Shares a 4 GiB disk budget across mod profiles. Cold recognized segments may be evicted to make room; unrelated files are not managed by the eviction policy.</li>
+</ul>
+<p>Supported SGA data is read from existing archives, not copied wholesale to a new persistent package. Read-ahead is bounded in memory and prepared data is used only when selection and integrity checks succeed. Conflicts, unsupported layouts and unavailable data fall back to the game. This preserves resource priority for the validated layouts; arbitrary third-party mounts have not been verified.</p>
+<p>For the phase sequence, ownership rules and source compatibility checks, see <a href="#doc-match">match implementation notes</a>.</p>
+<h2 id="doc-caching--clear-the-caches">Clear the caches</h2>
+<p>Close the game first. Delete generated cache files from the relevant versioned cache directory (including the activation fallback directory if used). Do not remove the mod's original RGD files, SGA archives or save/profile data. Preserve any logs you want to use for troubleshooting.</p>
+<p>The caches are rebuilt when eligible data is encountered again. Removing them does not uninstall the mod. Restarting the process, clearing Kivren's persistent cache, and clearing the Windows filesystem cache are three different operations.</p>
+<p>Set <code>VFS = 0</code> in the active mod's <code>[kivren]</code> section to disable both activation and match VFS optimizations without deleting caches.</p>
+
+</article>
+<article id="doc-architecture" data-title="Architecture" data-source="architecture.md" hidden>
+<h1 id="doc-architecture--architecture">Architecture</h1>
+<p>Kivren is a native C++ module loaded through DoW DE's existing DLLName mod mechanism. Its exported interface forwards the stock DXP3Mod interface and version information. Native features apply only when the module is selected and its game-build checks pass.</p>
+<h2 id="doc-architecture--source-layout">Source layout</h2>
+<table>
+<thead>
+<tr>
+<th>Directory</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/core/</code></td>
+<td>Active mod lifecycle, configuration and diagnostic logs</td>
+</tr>
+<tr>
+<td><code>src/engine/dowde/</code></td>
+<td>Game-build checks, native bindings and engine-specific layouts</td>
+</tr>
+<tr>
+<td><code>src/modules/activation/</code></td>
+<td>Resource source wrapping and activation timing</td>
+</tr>
+<tr>
+<td><code>src/modules/catalogue/</code></td>
+<td>Offline map-list caching and invalidation</td>
+</tr>
+<tr>
+<td><code>src/modules/search/</code></td>
+<td>Map search, player-count filtering and random selection</td>
+</tr>
+<tr>
+<td><code>src/modules/skirmish/</code></td>
+<td>Slot switching and rematch role handling</td>
+</tr>
+<tr>
+<td><code>src/modules/match/</code></td>
+<td>Match demand loading, resource prediction, caching and telemetry</td>
+</tr>
+<tr>
+<td><code>src/modules/preview/</code></td>
+<td>Army Painter preview read-ahead and presentation</td>
+</tr>
+<tr>
+<td><code>src/modules/appearance/</code></td>
+<td>Appearance reuse and asset invalidation</td>
+</tr>
+<tr>
+<td><code>src/modules/loadingIndicator/</code></td>
+<td>Optional preview animation</td>
+</tr>
+<tr>
+<td><code>src/vfs/</code></td>
+<td>VFS inventory, KMC2, SGA index and resource reads</td>
+</tr>
+</tbody>
+</table>
+<h2 id="doc-architecture--lifecycle-and-ownership">Lifecycle and ownership</h2>
+<p>The stock game creates and mounts its data source. Kivren can wrap the applicable source, delegating operations outside supported read paths back to the stock reader. It does not alter original files or replace the engine's responsibility for registering resources.</p>
+<p>The game owner thread keeps ownership of native UI and streams. Background workers operate on file data, not game Lua state or render objects. The match service publishes prepared data only under bounded memory policies and source/integrity checks.</p>
+<p>On mod shutdown, Kivren releases its UI bindings, restores owned callbacks, stops resource workers and lets the game follow its stock shutdown path. A safety reference prevents unloading the DLL while its code may still be reachable.</p>
+<p>Game addresses and native exports are version-specific implementation details, not a stable modder API. The supported integration points are the <a href="#doc-configuration">module settings</a> and <a href="#doc-modding">screen/asset contract</a>.</p>
+<p>For deeper match-loader internals and its compatibility limitations, see <a href="#doc-match">match implementation notes</a>.</p>
+
+</article>
+<article id="doc-match" data-title="Match loader" data-source="../src/modules/match/README.md" hidden>
+<h1 id="doc-match--match-resource-loading">Match resource loading</h1>
+<p>The match loader belongs to the active mod. It runs inside the existing module loaded through <code>DllName</code>. It reuses the activation volume and keeps the game responsible for stream ownership, team colours, Lua execution and resource registration.</p>
+<h2 id="doc-match--configuration-and-cache">Configuration and cache</h2>
+<p>Set <code>VFS = 0</code> under <code>[kivren]</code> to use the normal disk path. No external pack builder or codec DLL is required. Zstandard 1.5.7 is linked into Kivren. SGA decompression uses the game's loaded zlib-ng2 library.</p>
+<p>The default persistent location is <code>.kivren/Cache/Resources/v1/</code> in the game directory. The loader stages eligible loose assets in RAM and commits immutable <code>K81-*.krc</code> segments after successful loading. The shared disk budget is 4 GiB across profiles. An existing legacy package still counts against that budget. Eviction targets cold, recognized segments whose contents match their filename. A directory containing unrelated files can exceed the budget.</p>
+<p>A cache key includes the profile, source position, normalized path, file ID, size, change time and last write time. Entries use Zstd level 3 and a digest over the key and content hash. Corrupt or outdated entries fall back to source data. Archive payloads, maps and team paint files are excluded from persistent storage. The existing UA8 legacy profile and segment naming are preserved for compatibility.</p>
+<h2 id="doc-match--ownership-and-phases">Ownership and phases</h2>
+<ol>
+<li>The activation layer passes the mod descriptor, game directory and data root directly to <code>Loader</code>. A mod with an archive-backed Data folder can use the match path without an attrib volume.</li>
+<li>The owner thread polls phase markers in warnings.log. The service thread resolves the profile, constructs the session and publishes it only after indexing. A lobby worker may collect icon resources while input is idle. Match start stops that worker.</li>
+<li>During Models, the owner reads requested files, groups nearby model and texture spans when I/O is slow and retains unique WHE inputs up to 32 MiB.</li>
+<li>Applying Team Colours freezes the WHE list. The service thread parses references using its own archive handle. It groups at least two records in one archive with gaps up to 64 KiB and a maximum span of 1 MiB. The first pass collects effects and sounds. Literal texture references from Lua form the second pass. Input and output of the archive prefetch each have a 96 MiB limit.</li>
+<li>Precaching Events stops new speculative work. A ready payload can be consumed once. If the lock is busy or the resource is missing, the owner continues through normal demand loading. Icon groups have their own memory limit. WTP requests stay with the game.</li>
+<li>Sim-Vis or the loading completion marker closes the session. The service saves eligible loose entries only for a valid, successful session. Shutdown joins the workers. No game stream or Lua state is passed to a worker.</li>
+</ol>
+<h2 id="doc-match--code-map">Code map</h2>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Volume integration</td>
+<td><code>../activation/volume.cpp</code>, <code>../activation/moduleConfig.hpp</code></td>
+</tr>
+<tr>
+<td>Phase markers and owner thread</td>
+<td><code>demandLoader.hpp/.cpp</code></td>
+</tr>
+<tr>
+<td>Worker lifetime and source selection</td>
+<td><code>runtime.hpp/.cpp</code>, <code>session.hpp/.cpp</code></td>
+</tr>
+<tr>
+<td>Mod paths, archive index and loose data</td>
+<td><code>profile.hpp/.cpp</code>, <code>source.hpp/.cpp</code></td>
+</tr>
+<tr>
+<td>SGA v2 and file metadata</td>
+<td><code>../../vfs/sgaArchive.hpp/.cpp</code>, <code>../../vfs/demand.hpp/.cpp</code></td>
+</tr>
+<tr>
+<td>Cache format and eviction</td>
+<td><code>resourceCache.hpp/.cpp</code></td>
+</tr>
+<tr>
+<td>Read grouping and prediction</td>
+<td><code>modelBlocks</code>, <code>iconBlocks</code>, <code>eventPreloader</code>, <code>links.hpp</code>, <code>icons.hpp</code></td>
+</tr>
+<tr>
+<td>Counters</td>
+<td><code>telemetry.hpp/.cpp</code></td>
+</tr>
+</tbody>
+</table>
+<p>SGA support is limited to the validated mount layout in <code>profile.cpp</code>. Conflicts within the mod always fall back to the game. For a dependency overlap, the owner compares the engine's read-mode source ID with three paths exclusive to the candidate archive in the indexed profile. Any missing ID, disagreement or loose override rejects the candidate. Event preparation may read candidates speculatively. The owner checks selection before consuming them. The check assumes a complete mount inventory and stable archive contents. Third-party mounts outside the profile are unverified. Dependency archives are used for overlap checks only; Kivren never serves their payloads. The CRC check runs before publishing an archive payload.</p>
+<h2 id="doc-match--diagnostics-and-tests">Diagnostics and tests</h2>
+<p>Read <code>Match.log</code> in <code>.kivren/Logs/</code> (or <code>%LOCALAPPDATA%/Kivren/Logs/</code>). <code>Performance.log</code> contains the human-readable stage durations and resource counts; <code>Errors.log</code> records significant failures. The <code>summary</code> line reports cumulative counters. Compare <code>ahead</code> with <code>used</code> to see how many prepared resources the game consumed. <code>whe_bytes</code> counts unique WHE input. <code>fetch_bytes</code> includes the gaps read between entries. <code>arc_us</code> is accumulated foreground archive time. It does not measure total phase duration.</p>
+<p>Build in the default output directory, then run <code>tests\run.cmd</code> from the project root. The test uses a temporary fixture under <code>build/tests</code> and does not require the game. It exercises phase markers, deduplication, path filtering, SGA checksums and overlap fallback, cache isolation, invalidation, and repair of a damaged segment header. The cache test requires enough free memory for the production staging policy.</p>
+
+</article>
+<article id="doc-diagnostics" data-title="Diagnostics" data-source="diagnostics.md" hidden>
+<h1 id="doc-diagnostics--diagnostics-and-performance-measurements">Diagnostics and performance measurements</h1>
+<p>Kivren writes logs locally. No logs are uploaded automatically.</p>
+<h2 id="doc-diagnostics--logs">Logs</h2>
+<p>The primary location is <code>.kivren/Logs/</code> next to <code>W40k.exe</code>. If that directory is not writable, logs can go under <code>%LOCALAPPDATA%/Kivren/Logs/</code>.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Performance.log</code></td>
+<td>Readable activation, catalogue and match timings and resource counts</td>
+</tr>
+<tr>
+<td><code>Errors.log</code></td>
+<td>Significant feature failures and cache errors (created when an event occurs)</td>
+</tr>
+<tr>
+<td><code>Activation.log</code></td>
+<td>Resource-source setup, activation-cache activity and fallback</td>
+</tr>
+<tr>
+<td><code>Match.log</code></td>
+<td>Match phase markers, read-ahead and resource counters</td>
+</tr>
+<tr>
+<td><code>ModuleLifetime.log</code></td>
+<td>Active-module setup, shutdown and teardown</td>
+</tr>
+<tr>
+<td><code>Kivren-catalogue.csv</code></td>
+<td>Detailed map catalogue timings</td>
+</tr>
+<tr>
+<td><code>PainterPreview.log</code></td>
+<td>Preview asset preparation</td>
+</tr>
+<tr>
+<td><code>PainterScene.log</code></td>
+<td>Appearance and scene diagnostics</td>
+</tr>
+</tbody>
+</table>
+<p>Individual logs are created when their features run. The absence of an Errors.log is not evidence that every mod path was optimized. The game's own warnings.log remains useful for crashes and script errors.</p>
+<h2 id="doc-diagnostics--interpret-timing-results">Interpret timing results</h2>
+<p>Activation timing starts at the resource mount and ends at the observed player-profile marker; it is not total time from clicking Play in Steam. Match loading stages are taken from the game log. Missing phase markers are reported as incomplete, rather than producing estimated stage times.</p>
+<p>Match.log counters describe resource activity, not elapsed loading time. For example, <code>ahead</code> and <code>used</code> count prepared and consumed resources, while <code>arc_us</code> is accumulated foreground archive read time. See the <a href="#doc-match">match implementation notes</a>.</p>
+<h2 id="doc-diagnostics--compare-performance">Compare performance</h2>
+<p>See <a href="#doc-benchmarks">performance benchmarks</a> for reference results.</p>
+<p>For a reproducible A/B comparison, use the same game and mod versions, hardware, map, factions, player slots, paint schemes and game rules. Define which cache state is being measured:</p>
+<ul>
+<li>First activation or first match with no generated Kivren cache.</li>
+<li>New game process with an existing Kivren cache.</li>
+<li>Repeat match in the same game process (Play Again).</li>
+</ul>
+<p>Windows also caches file data independently, so record whether its filesystem cache was cold or warm. Keep the condition identical on both sides. A repeat match in the same process is not comparable to a cold launch. Repeat runs and report the median and individual outliers.</p>
+<p>Use the same start/end markers on both sides. Report the descriptor's VFS and PrewarmMaps values, the game build and exact Kivren version with the results. VFS = 0 disables the resource optimization, not every Kivren feature; for a stock comparison, use the original mod descriptor without Kivren.</p>
+<h3 id="doc-diagnostics--match-benchmark-scenario">Match benchmark scenario</h3>
+<p>Burial Grounds (8 players), one human and seven AI players, Easy AI, automatic teams (2).</p>
+<ul>
+<li>Ultimate Apocalypse 1.89.55b: fixed starting locations; Space Marines (Black Templars, Amber Foxes), Chaos Space Marines (Black Legion, Alpha Legion), Orks (Evil Sunz, Bad Bonez), Imperial Guard (Cadian 101st Armoured, Cadian 110th Shadow).</li>
+<li>Unification 7.3.8: random starting locations; Space Marines (Black Templars), Harlequins (Black Humour), Salamanders (default), Eldar (Ulthwe), Death Guard (Death Guard Legion), Fallen Angels (default), Raven Guard (default), Tyranids (Behemoth).</li>
+</ul>
+<p>Use the timestamps in <code>warnings.log</code>: restart to player-profile marker for activation; <code>GAME -- Shutdown play</code> to <code>GAME -- Local player (...) finished loading</code> for matches. Report at least three runs per condition and their median. Calculate time reduction as <code>(1 - optimized / baseline) × 100%</code>.</p>
+<h2 id="doc-diagnostics--report-a-problem">Report a problem</h2>
+<p>Include the game and Kivren versions, mod version, reproduction steps and relevant entries from Performance.log, Errors.log and the corresponding detailed log. For a match issue, include the map, factions and rules. Review files for personal paths or other private information before sharing them.</p>
+
+</article>
+<article id="doc-benchmarks" data-title="Benchmarks" data-source="benchmarks.md" hidden>
+<h1 id="doc-benchmarks--performance-benchmarks">Performance benchmarks</h1>
+<p>Dawn of War: Definitive Edition 2.11.1.1 • Kivren Core 0.3.0</p>
+<p><strong>Test system:</strong> Ryzen 5 7500F, GeForce RTX 4070, 16 GB RAM, Windows 11, SATA HDD (Toshiba HDWD110).</p>
+<h2 id="doc-benchmarks--mod-activation">Mod activation</h2>
+<p>Ultimate Apocalypse 1.89.55b, 0.3.0 RC. Same DLL, existing KMC2 cache, Windows standby list cleared before every run.</p>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th style="text-align: right;">VFS OFF</th>
+<th style="text-align: right;">VFS ON</th>
+<th style="text-align: right;">Reduction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OFF → ON</td>
+<td style="text-align: right;">24.79 s</td>
+<td style="text-align: right;">5.04 s</td>
+<td style="text-align: right;">79.68%</td>
+</tr>
+<tr>
+<td>ON → OFF</td>
+<td style="text-align: right;">24.25 s</td>
+<td style="text-align: right;">5.31 s</td>
+<td style="text-align: right;">78.10%</td>
+</tr>
+<tr>
+<td><strong>Mean</strong></td>
+<td style="text-align: right;"><strong>24.52 s</strong></td>
+<td style="text-align: right;"><strong>5.17 s</strong></td>
+<td style="text-align: right;"><strong>78.90%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Timing: restart to player-profile marker. Both pairs had identical data CRCs.</p>
+<h2 id="doc-benchmarks--match-loading-4v4">Match loading: 4v4</h2>
+<p>Burial Grounds, existing Kivren resource cache, integrated 0.3.0 build.</p>
+<table>
+<thead>
+<tr>
+<th>Mod</th>
+<th style="text-align: right;">Preparation</th>
+<th style="text-align: right;">Models</th>
+<th style="text-align: right;">Team colours</th>
+<th style="text-align: right;">Events</th>
+<th style="text-align: right;">Total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ultimate Apocalypse 1.89.55b</td>
+<td style="text-align: right;">7.28 s</td>
+<td style="text-align: right;">16.74 s</td>
+<td style="text-align: right;">31.78 s</td>
+<td style="text-align: right;">35.66 s</td>
+<td style="text-align: right;"><strong>92.62 s</strong></td>
+</tr>
+<tr>
+<td>Unification 7.3.8</td>
+<td style="text-align: right;">5.49 s</td>
+<td style="text-align: right;">29.87 s</td>
+<td style="text-align: right;">21.21 s</td>
+<td style="text-align: right;">61.39 s</td>
+<td style="text-align: right;"><strong>121.22 s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Timing: Shutdown play to Local player finished loading. Total includes final initialization. Single runs; no matched stock baseline.</p>
+<h2 id="doc-benchmarks--match-loading-1v1">Match loading: 1v1</h2>
+<p>Final build (<code>89c7870</code>), existing Windows and Kivren caches.</p>
+<table>
+<thead>
+<tr>
+<th>Mod</th>
+<th>Map</th>
+<th style="text-align: right;">Activation</th>
+<th style="text-align: right;">Map list</th>
+<th style="text-align: right;">Match</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ultimate Apocalypse</td>
+<td>Close Quarters</td>
+<td style="text-align: right;">12.11 s</td>
+<td style="text-align: right;">1.67 ms</td>
+<td style="text-align: right;">52.98 s</td>
+</tr>
+<tr>
+<td>Unification</td>
+<td>Ancient Jungle</td>
+<td style="text-align: right;">19.59 s</td>
+<td style="text-align: right;">1.62 ms</td>
+<td style="text-align: right;">54.28 s</td>
+</tr>
+<tr>
+<td>DoW: Rewired</td>
+<td>Close Quarters</td>
+<td style="text-align: right;">3.78 s</td>
+<td style="text-align: right;">0.81 ms</td>
+<td style="text-align: right;">19.68 s</td>
+</tr>
+<tr>
+<td>DoW: Rewired, Play Again</td>
+<td>Close Quarters</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">6.89 s</td>
+</tr>
+</tbody>
+</table>
+<p>Offline smoke tests, not A/B comparisons.</p>
+<p>See <a href="#doc-diagnostics--compare-performance">benchmark methodology</a> to reproduce the measurements.</p>
+
+</article>
+<article id="doc-development" data-title="Build and test" data-source="development.md" hidden>
+<h1 id="doc-development--building-and-testing">Building and testing</h1>
+<h2 id="doc-development--requirements">Requirements</h2>
+<ul>
+<li>Windows x64</li>
+<li>Zig 0.15.2</li>
+<li>Visual Studio Build Tools with MSVC x64 and a Windows SDK</li>
+</ul>
+<p>From the repository root in PowerShell:</p>
+<pre><code class="language-powershell">.\build.ps1
+</code></pre>
+<p>The default output is <code>build/Kivren.dll</code>. If Zig is not on PATH, provide its full path:</p>
+<pre><code class="language-powershell">.\build.ps1 -Zig &quot;C:\path\to\zig.exe&quot; -OutputDirectory &quot;build\release&quot;
+</code></pre>
+<p>The returned file hash identifies the resulting DLL. Use the same DLL for all tests.</p>
+<h2 id="doc-development--tests">Tests</h2>
+<p>After building:</p>
+<pre><code class="language-powershell">.\tests\run.cmd
+</code></pre>
+<p>If using a custom build output directory, pass it to the test command:</p>
+<pre><code class="language-powershell">.\tests\run.cmd build\release
+</code></pre>
+<p>The tests use temporary fixtures under the build output directory and do not require the game. They cover match phase markers, path and archive checks, cache identity, invalidation and damaged-cache repair, as well as map-filter logic. These tests complement rather than replace in-game validation.</p>
+<p>For an in-game smoke test, activate a mod, open Skirmish, start a match, return from the match and deactivate the mod. Repeat with representative loose-data and archive-backed mods and check for errors in the diagnostics.</p>
+<h2 id="doc-development--distribution">Distribution</h2>
+<p>Kivren links Zstandard 1.5.7 statically. Include the <a href="../third_party/zstd/LICENSE">Zstandard license</a> when distributing the DLL. The game's zlib-ng library is used for KMC2 and supported SGA reads; no separate codec DLL needs to be packaged.</p>
+<p>Do not ship generated caches, build intermediates, private diagnostic histories or the game's original binaries as part of the Kivren Core distribution.</p>
+<h2 id="doc-development--documentation">Documentation</h2>
+<p>Edit Markdown under <code>docs/</code>, the layout in <code>tools/docs-template.html</code>, and the interaction code in <code>tools/docs-script.js</code>. Use PowerShell 7 from the repository root to regenerate the standalone HTML edition:</p>
+<pre><code class="language-powershell">.\tools\build-docs.ps1
+</code></pre>
+<p>Open <code>docs/index.html</code> directly in a browser. No HTTP server or internet connection is required.</p>
+
+</article>
+
+      </div>
+      <section id="search-results" class="search-results" aria-live="polite" hidden>
+        <h1>Search documentation</h1>
+        <p id="result-count"></p><div id="result-list"></div>
+      </section>
+      <footer class="page-footer" id="page-footer">
+        <a id="previous-page" hidden></a>
+        <a id="source-link">Markdown source ↗</a>
+        <a id="next-page" hidden></a>
+      </footer>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div><div id="toc-links"></div>
+    </aside>
+  </div>
+  <script>
+(() => {
+    const byId = id => document.getElementById(id);
+
+    const pages = Array.from(document.querySelectorAll('#pages > article'));
+    const navigationLinks = Array.from(document.querySelectorAll('#navigation a'));
+
+    const searchInput = byId('search');
+    const sidebar = byId('sidebar');
+    const menuButton = byId('menu-button');
+
+    const pageContainer = byId('pages');
+    const searchResults = byId('search-results');
+    const pageFooter = byId('page-footer');
+    const tableOfContents = byId('toc');
+
+    const originalTitle = 'Kivren Core · Documentation';
+
+    function wrapTables() {
+        document.querySelectorAll('article table').forEach(table => {
+            const wrapper = document.createElement('div');
+
+            wrapper.className = 'table-wrap';
+            table.before(wrapper);
+            wrapper.append(table);
+        });
+    }
+
+    function closeMenu() {
+        sidebar.classList.remove('open');
+        menuButton.setAttribute('aria-expanded', 'false');
+    }
+
+    function toggleMenu() {
+        const open = sidebar.classList.toggle('open');
+
+        menuButton.setAttribute('aria-expanded', String(open));
+    }
+
+    function setSearchMode(active) {
+        pageContainer.hidden = active;
+        pageFooter.hidden = active;
+        tableOfContents.hidden = active;
+        searchResults.hidden = !active;
+    }
+
+    function updateNavigation(activePage) {
+        for (const link of navigationLinks) {
+            if (activePage && link.hash === '#' + activePage.id) {
+                link.setAttribute('aria-current', 'page');
+            } else {
+                link.removeAttribute('aria-current');
+            }
+        }
+    }
+
+    function setPageLink(link, page, prefix, suffix) {
+        link.hidden = !page;
+
+        if (!page) {
+            return;
+        }
+
+        link.href = '#' + page.id;
+        link.textContent = prefix + page.dataset.title + suffix;
+    }
+
+    function updatePageFooter(page) {
+        const index = pages.indexOf(page);
+
+        byId('source-link').href = page.dataset.source;
+
+        setPageLink(byId('previous-page'), pages[index - 1], '← ', '');
+        setPageLink(byId('next-page'), pages[index + 1], '', ' →');
+    }
+
+    function updateTableOfContents(page) {
+        const links = byId('toc-links');
+        const headings = page.querySelectorAll('h2, h3');
+
+        links.replaceChildren();
+
+        for (const heading of headings) {
+            const link = document.createElement('a');
+
+            link.href = '#' + heading.id;
+            link.textContent = heading.textContent;
+            link.className = heading.tagName === 'H3' ? 'level-3' : '';
+
+            links.append(link);
+        }
+    }
+
+    function scrollToPage(target, page) {
+        if (target && target !== page) {
+            target.scrollIntoView();
+        } else {
+            window.scrollTo(0, 0);
+        }
+    }
+
+    function showPage(scroll = true) {
+        const hash = location.hash.slice(1);
+        const target = byId(hash);
+        const page = target?.closest('article') || pages[0];
+
+        for (const item of pages) {
+            item.hidden = item !== page;
+        }
+
+        setSearchMode(false);
+        updateNavigation(page);
+
+        byId('breadcrumb').textContent = page.dataset.title;
+        document.title = page.dataset.title + ' · Kivren Core';
+
+        updatePageFooter(page);
+        updateTableOfContents(page);
+
+        if (scroll) {
+            scrollToPage(target, page);
+        }
+    }
+
+    function findMatchingPages(terms) {
+        const results = [];
+
+        for (const page of pages) {
+            const content = page.textContent.replace(/\s+/g, ' ').trim();
+            const title = page.dataset.title.toLowerCase();
+            const body = content.toLowerCase();
+
+            if (!terms.every(term => body.includes(term))) {
+                continue;
+            }
+
+            const position = body.indexOf(terms[0]);
+            const start = Math.max(0, position - 55);
+            const end = start + 210;
+
+            const prefix = start ? '…' : '';
+            const suffix = content.length > end ? '…' : '';
+            const snippet = prefix + content.slice(start, end) + suffix;
+
+            const score = terms.reduce((total, term) => {
+                return total + (title.includes(term) ? 5 : 1);
+            }, 0);
+
+            results.push({ page, score, snippet });
+        }
+
+        return results.sort((first, second) => second.score - first.score);
+    }
+
+    function createSearchResult(result) {
+        const link = document.createElement('a');
+
+        link.className = 'result';
+        link.href = '#' + result.page.id;
+
+        const title = document.createElement('strong');
+        title.textContent = result.page.dataset.title;
+
+        const description = document.createElement('p');
+        description.textContent = result.snippet;
+
+        link.append(title, description);
+
+        return link;
+    }
+
+    function updateSearchResults(results) {
+        const count = byId('result-count');
+        const list = byId('result-list');
+
+        if (results.length) {
+            const label = results.length === 1 ? ' matching page' : ' matching pages';
+
+            count.textContent = results.length + label;
+        } else {
+            count.textContent = 'No matching pages. Try a different query.';
+        }
+
+        list.replaceChildren();
+
+        for (const result of results) {
+            list.append(createSearchResult(result));
+        }
+    }
+
+    function handleSearch() {
+        const query = searchInput.value.trim();
+
+        if (!query) {
+            showPage();
+            return;
+        }
+
+        const terms = query.toLowerCase().split(/\s+/);
+        const results = findMatchingPages(terms);
+
+        setSearchMode(true);
+        updateNavigation(null);
+
+        byId('breadcrumb').textContent = 'Search';
+        document.title = 'Search · ' + originalTitle;
+
+        updateSearchResults(results);
+        window.scrollTo(0, 0);
+    }
+
+    function handleHashChange() {
+        searchInput.value = '';
+
+        closeMenu();
+        showPage();
+    }
+
+    function handleLinkClick(event) {
+        const link = event.target.closest('a[href^="#doc-"]');
+
+        if (!link) {
+            return;
+        }
+
+        searchInput.value = '';
+        closeMenu();
+
+        if (link.hash === location.hash) {
+            showPage();
+        }
+    }
+
+    function handleKeyDown(event) {
+        const activeTag = document.activeElement.tagName;
+
+        if (event.key === '/' && !['INPUT', 'TEXTAREA'].includes(activeTag)) {
+            event.preventDefault();
+            searchInput.focus();
+        }
+
+        if (event.key === 'Escape') {
+            searchInput.value = '';
+            searchInput.blur();
+
+            closeMenu();
+            showPage();
+        }
+    }
+
+    function initialize() {
+        wrapTables();
+
+        searchInput.addEventListener('focus', closeMenu);
+        searchInput.addEventListener('input', handleSearch);
+        window.addEventListener('hashchange', handleHashChange);
+        document.addEventListener('click', handleLinkClick);
+        document.addEventListener('keydown', handleKeyDown);
+        menuButton.addEventListener('click', toggleMenu);
+
+        showPage();
+    }
+
+    initialize();
+})();
+  </script>
+</body>
+</html>
