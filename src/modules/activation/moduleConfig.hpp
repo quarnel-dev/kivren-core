@@ -33,6 +33,7 @@ inline bool safeComponent(const wchar_t* name) {
     }
 
     auto* p = name;
+
     for (; *p; ++p) {
         if (*p < 32 || std::wcschr(L"\\/:*?\"<>|", *p)) {
             return false;
@@ -44,6 +45,7 @@ inline bool safeComponent(const wchar_t* name) {
 
 inline bool appendDirectories(std::filesystem::path& out, const wchar_t* relative) {
     std::filesystem::path path(relative);
+
     if (path.empty() || path.has_root_path()) {
         return false;
     }
@@ -54,12 +56,14 @@ inline bool appendDirectories(std::filesystem::path& out, const wchar_t* relativ
         }
 
         out /= component;
+
         if (!plainPath(out, true)) {
             return false;
         }
     }
 
     out.make_preferred();
+
     return true;
 }
 
@@ -73,6 +77,7 @@ inline bool hasStockDataFolder(const std::filesystem::path& module) {
     }
 
     constexpr wchar_t prefix[] = L"DataFolder.";
+
     for (auto* key = keys; *key; key += std::wcslen(key) + 1) {
         if (_wcsnicmp(key, prefix, std::size(prefix) - 1) == 0) {
             return true;
@@ -90,6 +95,7 @@ inline std::optional<ActivationConfig> ReadActivationConfig(const char* name) no
     using configDetail::safeComponent;
 
     wchar_t id[260];
+
     if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, id, 260) ||
         !safeComponent(id)) {
         return std::nullopt;
@@ -97,6 +103,7 @@ inline std::optional<ActivationConfig> ReadActivationConfig(const char* name) no
 
     wchar_t path[32768];
     const auto exeLength = GetModuleFileNameW(nullptr, path, 32768);
+
     if (!exeLength || exeLength >= 32768) {
         return std::nullopt;
     }
@@ -108,6 +115,7 @@ inline std::optional<ActivationConfig> ReadActivationConfig(const char* name) no
     auto base = game;
 
     const auto appDataLength = GetEnvironmentVariableW(L"APPDATA", path, 32768);
+
     if (appDataLength && appDataLength < 32768) {
         auto userBase = fs::path(path) / L"Relic Entertainment/Dawn of War/Mods" / id;
         auto userModule = userBase / filename;
@@ -154,6 +162,7 @@ inline std::optional<ActivationConfig> ReadActivationConfig(const char* name) no
             const auto length =
                 GetPrivateProfileStringW(L"global", key, L"", relative, 1024, module.c_str());
             auto root = base;
+
             if (length && length < 1023 && configDetail::appendDirectories(root, relative) &&
                 (plainPath(root / L"attrib", true) || !_wcsicmp(relative, L"Data"))) {
                 result.stockRoots.push_back(std::move(root));

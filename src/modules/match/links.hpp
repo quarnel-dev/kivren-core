@@ -256,4 +256,5 @@ template <class F> void textures(Bytes bytes, F emit) {
         emitStem(texture);
     }
 }
+
 } // namespace kivren::match::plan

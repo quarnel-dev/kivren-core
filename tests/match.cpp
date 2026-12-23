@@ -7,6 +7,7 @@
 namespace {
 
 namespace match = kivren::match::detail;
+
 namespace fs = std::filesystem;
 using kivren::vfs::ByteBuffer;
 
@@ -231,6 +232,7 @@ void testCache(const fs::path& directory) {
     match::ResourceCache repaired(directory, limit, "test");
     check(repaired.get(key) == data && !repaired.corrupt, "Repaired segment was not reusable");
 }
+
 } // namespace
 
 int main() try {

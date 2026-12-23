@@ -1,4 +1,5 @@
 #pragma once
+
 #include "vfs.hpp"
 
 namespace kivren::vfs {
@@ -17,4 +18,5 @@ class DemandVolume {
     bool valid() const noexcept;
     Status read(const char* relative, Blob& out, Size maxBytes = (64ull << 20)) noexcept;
 };
+
 } // namespace kivren::vfs

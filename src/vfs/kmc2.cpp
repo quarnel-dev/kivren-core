@@ -17,18 +17,22 @@ namespace fs = std::filesystem;
 namespace kmc2 {
 
 namespace {
+
 template <class Function> Function loadCodec(const char* exportName) {
     const auto library = GetModuleHandleW(zlibBindings::moduleName);
     ensure(library);
 
     const auto address = GetProcAddress(library, exportName);
     ensure(address);
+
     return reinterpret_cast<Function>(address);
 }
+
 } // namespace
 } // namespace kmc2
 
 namespace {
+
 using kmc2::blockSize;
 }
 
@@ -72,6 +76,7 @@ bool Volume::Impl::selectWritableCache(const fs::path& base) noexcept try {
 
     auto target = base / (stem + L".kmc");
     auto attr = GetFileAttributesW(target.c_str());
+
     if (attr != INVALID_FILE_ATTRIBUTES &&
         (attr &
          (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) {
@@ -86,9 +91,11 @@ bool Volume::Impl::selectWritableCache(const fs::path& base) noexcept try {
     }
 
     cache = target;
+
     if (writer.handle != INVALID_HANDLE_VALUE) {
         CloseHandle(writer.handle);
     }
+
     writer.handle = next.handle;
     next.handle = INVALID_HANDLE_VALUE;
 
@@ -125,6 +132,7 @@ bool Volume::Impl::publishCachedBlocks(UInt64 begin) {
     notifyReaders();
 
     vector<char> buffer(blockSize);
+
     if (cached) {
         for (size_t off = 0; off < bytes; off += blockSize) {
             if (!checkVolume()) {
@@ -136,11 +144,14 @@ bool Volume::Impl::publishCachedBlocks(UInt64 begin) {
 
             if (!readAndVerifyBlock(in, hashes, off, n, buffer)) {
                 in.close();
+
                 if (!cancel) {
                     DeleteFileW(cache.c_str());
                 }
+
                 invalid = true;
                 notifyReaders();
+
                 return false;
             }
 
@@ -169,6 +180,7 @@ Status Volume::Impl::readPackedFile(const string& key, Blob& result) noexcept tr
 
     if (learned) {
         auto byteCount = fileMetadata.at(key).size;
+
         if (!byteCount) {
             return Status::ok;
         }
@@ -194,6 +206,7 @@ Status Volume::Impl::readPackedFile(const string& key, Blob& result) noexcept tr
 
         if (entry.offset + entry.size > publishedBytes && entry.offset < loadedBytes) {
             ++lateHits;
+
             if (!waitUntilReady(entry.offset + entry.size)) {
                 return Status::unavailable;
             }
@@ -221,6 +234,7 @@ Status Volume::Impl::readPackedFile(const string& key, Blob& result) noexcept tr
 } catch (...) {
     invalid = true;
     notifyReaders();
+
     return Status::unavailable;
 }
 #endif

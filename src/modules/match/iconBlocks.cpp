@@ -8,6 +8,7 @@ constexpr uint64_t physicalReserve = 384ull << 20;
 constexpr uint64_t commitReserve = 512ull << 20;
 constexpr uint64_t maxGap = 16ull << 10;
 constexpr unsigned budgetCheckInterval = 64;
+
 } // namespace
 
 void IconBlocks::trim(uint64_t target) {

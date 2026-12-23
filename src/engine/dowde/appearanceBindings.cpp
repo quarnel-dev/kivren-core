@@ -6,6 +6,7 @@
 #include "core/logFiles.hpp"
 #include "engine/dowde/catalogueBindings.hpp"
 #include "modules/appearance/internal.hpp"
+
 std::uintptr_t SpinnerDrawHook();
 std::uintptr_t SpinnerActivateHook();
 
@@ -23,6 +24,7 @@ bool nativeAssetsTest;
 bool nativeRetainTest;
 DWORD appearanceThread;
 bool lifecycleVerified;
+
 void Log(const char* event, const void* ptr, const char* model, long long elapsed) {
     if (logFile == INVALID_HANDLE_VALUE)
         return;
@@ -38,10 +40,13 @@ void Log(const char* event, const void* ptr, const char* model, long long elapse
                       static_cast<long long>(micros), GetCurrentThreadId(), event, ptr, elapsed,
                       model ? model : "");
     DWORD written = 0;
+
     if (n > 0 && n < static_cast<int>(sizeof line))
         WriteFile(logFile, line, static_cast<DWORD>(n), &written, nullptr);
 }
+
 volatile LONG modelRevision;
+
 namespace {
 
 // PE build fingerprint and image-relative build/drop addresses. These values
@@ -55,6 +60,7 @@ using DropFn = void (*)(void*);
 using InterfaceFn = void* (*)();
 BuildFn buildModel;
 DropFn destroyModel;
+
 void* TraceBuild(const char* label, const char* model) {
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
@@ -62,6 +68,7 @@ void* TraceBuild(const char* label, const char* model) {
     void* obj = buildModel(model);
     QueryPerformanceCounter(&b);
     Log(label, obj, model, (b.QuadPart - a.QuadPart) * 1000000 / frequency.QuadPart);
+
     return obj;
 }
 
@@ -98,6 +105,7 @@ bool InitTiming(bool nativeTest) {
     logFile = core::OpenDiagnosticLog(name);
     return true;
 }
+
 struct Point {
     std::uintptr_t at, original, observer;
 };
@@ -114,6 +122,7 @@ bool RedirectCalls(BYTE* image, const Point (&points)[count],
 
     for (std::size_t i = 0; i < count; ++i) {
         const auto& point = points[i];
+
         if (!engine::dowde::ConnectCatalogueCall(image, point.at, point.original, point.observer,
                                                  &PatchLog, patches[i])) {
             for (auto& patch : patches)
@@ -153,6 +162,7 @@ bool Connect(BYTE* image) {
 
 bool ConnectAppearance(BYTE* image) {
     constexpr BYTE prologue[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x30};
+
     if (std::memcmp(image + kApplyAppearance, prologue, sizeof prologue))
         return false;
 
@@ -183,33 +193,40 @@ void Arm(bool nativeTest) {
     Log(nativeRetainTest ? "session.native_retain" : nativeTest ? "session.native" : "session");
 
     auto* image = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+
     if (!image)
         return;
 
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+
     if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || dos->e_lfanew > 4096)
         return;
 
     const auto* pe = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
+
     if (pe->Signature != IMAGE_NT_SIGNATURE || pe->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
         pe->FileHeader.TimeDateStamp != kTimestamp ||
         pe->OptionalHeader.SizeOfImage != kImageSize ||
         std::memcmp(image + kBuild, build, sizeof build) ||
         std::memcmp(image + 0xC31D1A, dropCaller, sizeof dropCaller)) {
         Log("unknown_build");
+
         return;
     }
 
     buildModel = reinterpret_cast<BuildFn>(image + kBuild);
     destroyModel = reinterpret_cast<DropFn>(image + kDrop);
+
     if (!Connect(image)) {
         Log("not_armed");
         return;
     }
+
     Log("armed");
 
     lifecycleVerified = ConnectTiming(image);
     Log(lifecycleVerified ? "timing.armed" : "timing.not_armed");
+
     if (lifecycleVerified && SpinnerDrawHook() && SpinnerActivateHook())
         Log("timing.spinner_chained");
 
@@ -221,6 +238,7 @@ void Arm(bool nativeTest) {
 
     // Runtime has already opted this mount in with a complete asset index or a test profile.
     reuseEnabled = true;
+
     if (lifecycleVerified) {
         watchingAssets = WatchCustomFiles();
         Log(ConnectAppearance(image) ? "cache.armed" : "cache.not_armed", nullptr,
@@ -229,6 +247,7 @@ void Arm(bool nativeTest) {
                             : "all races; custom assets watched");
     }
 }
+
 } // namespace
 
 bool PrepareAppearanceShutdown() {
@@ -237,6 +256,7 @@ bool PrepareAppearanceShutdown() {
 
     ForgetSeed();
     ClearLooks("frontend shutdown");
+
     return true;
 }
 
@@ -254,14 +274,17 @@ bool StopAppearanceBindings() {
     verifiedImage = nullptr;
     appearanceThread = 0;
     Log("appearance.stopped");
+
     if (logFile != INVALID_HANDLE_VALUE) {
         CloseHandle(logFile);
         logFile = INVALID_HANDLE_VALUE;
     }
 
     InterlockedExchange(&armed, 0);
+
     return true;
 }
+
 } // namespace kivren::appearance
 
 void InstallPainterSceneCache(bool nativeAssetsTest) {

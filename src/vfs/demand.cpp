@@ -11,6 +11,7 @@ namespace kivren::vfs {
 
 using namespace std;
 namespace fs = std::filesystem;
+
 namespace {
 
 struct File {
@@ -68,7 +69,9 @@ bool simple(const string& path) {
         segmentStart = end + 1;
     }
 }
+
 } // namespace
+
 struct DemandVolume::Impl {
     fs::path root;
     HANDLE watch;
@@ -93,6 +96,7 @@ struct DemandVolume::Impl {
     bool valid() const {
         return watch != INVALID_HANDLE_VALUE && WaitForSingleObject(watch, 0) == WAIT_TIMEOUT;
     }
+
     // Publish only complete, unambiguous listings. Never treat enumeration errors as misses.
     const Directory* directory(const string& path) {
         auto found = folders.find(path);
@@ -318,4 +322,5 @@ Status DemandVolume::read(const char* relative, Blob& out, Size maxBytes) noexce
 
     return Status::unavailable;
 }
+
 } // namespace kivren::vfs

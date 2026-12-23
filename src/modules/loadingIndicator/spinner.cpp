@@ -6,17 +6,21 @@
 namespace kivren::loadingIndicator {
 
 using namespace kivren::preview;
+
 namespace {
 
 struct Proxy {
     alignas(16) unsigned char storage[4096]{};
+
     Proxy() {
         constructLabel(storage);
     }
+
     ~Proxy() {
         unbind(storage);
         destroyLabel(storage);
     }
+
     Proxy(const Proxy&) = delete;
     Proxy& operator=(const Proxy&) = delete;
 };
@@ -25,22 +29,26 @@ struct Proxy {
 
 bool ApplyFrame(void* screen, unsigned next) {
     auto* rootWidget = getRoot(screen);
+
     if (!rootWidget)
         return false;
 
     Proxy root, art;
     bindRaw(root.storage, rootWidget);
+
     if (getWidget(root.storage) != rootWidget)
         return false;
 
     bindChild(art.storage, root.storage, "artKivrenSpinner");
     auto* w = getWidget(art.storage);
     const auto* name = w ? widgetName(w) : nullptr;
+
     if (!name || std::strcmp(name, "artKivrenSpinner") != 0)
         return false;
 
     char texture[96]{};
     std::snprintf(texture, sizeof texture, "art/ui/textures/kivren_spinner_%02u.tga", next);
+
     return setTexture(art.storage, texture, 7961302);
 }
 
@@ -54,6 +62,7 @@ bool SetLoading(void* screen, bool visible, bool showModel) {
         Generic() {
             constructProxy(storage);
         }
+
         ~Generic() {
             unbind(storage);
             destroyProxy(storage);
@@ -61,10 +70,12 @@ bool SetLoading(void* screen, bool visible, bool showModel) {
     } root, art, label, model;
 
     auto* rt = getRoot(screen);
+
     if (!rt)
         return false;
 
     bindRaw(root.storage, rt);
+
     if (getWidget(root.storage) != rt)
         return false;
 
@@ -76,6 +87,7 @@ bool SetLoading(void* screen, bool visible, bool showModel) {
         auto* w = getWidget(children[i]->storage);
 
         const auto* name = w ? widgetName(w) : nullptr;
+
         if (!name || std::strcmp(name, names[i]))
             return false;
     }
@@ -83,6 +95,8 @@ bool SetLoading(void* screen, bool visible, bool showModel) {
     setVisible(art.storage, visible);
     setVisible(label.storage, visible);
     setVisible(model.storage, showModel);
+
     return true;
 }
+
 } // namespace kivren::loadingIndicator

@@ -35,4 +35,5 @@ extern DWORD owner;
 
 bool IsPainter(const char* name);
 void Log(const char* line);
+
 } // namespace kivren::preview

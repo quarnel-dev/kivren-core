@@ -42,6 +42,7 @@ bool SourceSelector::matchesArchive(const ResourceSource& source, const std::str
         archiveIndex >= source.exclusivePaths.size()) {
         return false;
     }
+
     // Recheck the winner on every request. Mount order can change between reads.
     const auto winner = lookup(key, stats);
 

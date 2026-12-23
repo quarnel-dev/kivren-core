@@ -11,12 +11,14 @@
 namespace kivren::preview {
 
 using namespace kivren::loadingIndicator;
+
 namespace {
 
 bool stopped, inDraw, painterReady;
 
 ULONGLONG began;
 unsigned frame = 0;
+
 struct Pending {
     Selection work;
     void* preview;
@@ -25,12 +27,14 @@ struct Pending {
     unsigned painted;
 };
 Pending pending{};
+
 struct PaintArguments {
     void* model;
     void* palette;
     void* badge;
     void* banner;
 };
+
 struct PaintPhase {
     Pending request;
     PaintArguments args;
@@ -43,6 +47,7 @@ bool capturedPaint{};
 bool overlayShown{};
 void* revealScreen{};
 std::uint64_t generation{};
+
 template <class T> bool ReadValue(const void* ptr, T& value) {
     SIZE_T size{};
     return ReadProcessMemory(GetCurrentProcess(), ptr, &value, sizeof value, &size) &&
@@ -59,10 +64,12 @@ bool ReadAsset(void* preview, char (&asset)[241]) {
     };
     EngineName n{};
     auto* pv = static_cast<BYTE*>(preview);
+
     if (!pv || !ReadValue(pv + 0xB8, n) || !n.len || n.len > 240 || n.cap < n.len)
         return false;
 
     SIZE_T got{};
+
     if (n.cap < 16)
         std::memcpy(asset, n.inlineChars, static_cast<size_t>(n.len));
     else if (!n.data ||
@@ -72,8 +79,10 @@ bool ReadAsset(void* preview, char (&asset)[241]) {
         return false;
 
     bool segment = false;
+
     for (size_t i = 0; i < n.len; ++i) {
         auto c = asset[i];
+
         if (c >= 'A' && c <= 'Z')
             c = static_cast<char>(c - 'A' + 'a');
         if (c == '\\' || c == '/') {
@@ -89,6 +98,7 @@ bool ReadAsset(void* preview, char (&asset)[241]) {
 
         asset[i] = c;
     }
+
     asset[n.len] = 0;
     return segment && std::strncmp(asset, "races\\", 6) == 0;
 }
@@ -97,6 +107,7 @@ bool ReadPaintArguments(void* preview, PaintArguments& args) {
     auto* pv = static_cast<BYTE*>(preview);
     void** instance{};
     void* held{};
+
     if (!pv || !ReadValue(pv + 0xF8, instance) || !instance || !ReadValue(instance, held) ||
         !held || !ReadValue(static_cast<BYTE*>(held) + 0x18, args.model) || !args.model ||
         !ReadValue(pv + 0x128, args.badge) || !ReadValue(pv + 0x158, args.banner))
@@ -110,6 +121,7 @@ bool SamePaint(const PaintArguments& a, const PaintArguments& b) {
     return a.model == b.model && a.palette == b.palette && a.badge == b.badge &&
            a.banner == b.banner;
 }
+
 } // namespace
 
 // Defer only the paint call that belongs to the current preview construction.
@@ -118,6 +130,7 @@ void SplitPaint(void* reserved, unsigned options, void* model, void* palette, vo
                 void* banner) {
     const PaintArguments actual{model, palette, badge, banner};
     PaintArguments expected{};
+
     if (GetCurrentThreadId() == owner && capturePreview && !capturedPaint && !reserved &&
         options == 8 && ReadPaintArguments(capturePreview, expected) &&
         SamePaint(expected, actual)) {
@@ -125,6 +138,7 @@ void SplitPaint(void* reserved, unsigned options, void* model, void* palette, vo
         capturedPaint = true;
         return;
     }
+
     stockPaint(reserved, options, model, palette, badge, banner);
 }
 
@@ -135,6 +149,7 @@ void CancelPending() {
     pending = {};
     CancelReadAhead();
 }
+
 // Replace the pending selection with the newest request. Each job has a generation
 // ID; stale I/O stops between reads and cannot complete a newer selection.
 void QueueApply(void* preview, void* scheme) {
@@ -142,12 +157,15 @@ void QueueApply(void* preview, void* scheme) {
         originalApply(preview, scheme);
         return;
     }
+
     paintPhase = {};
 
     Selection request{};
+
     if (!painterReady || !scheme || !ReadAsset(preview, request.asset) || !EnsureWorker()) {
         CancelPending();
         originalApply(preview, scheme);
+
         return;
     }
 
@@ -183,22 +201,28 @@ void Activate(void* mgr, const char* name, int kind) {
 
     CancelPending();
     paintPhase = {};
+
     if (overlayShown || revealScreen) {
         auto* old = currentScreen(mgr);
+
         if (old && IsPainter(screenName(old)))
             SetLoading(old, false, true);
     }
+
     overlayShown = false;
     revealScreen = nullptr;
 
     painterReady = IsPainter(name);
+
     if (painterReady) {
         frame = kFrames;
         began = GetTickCount64();
         stopped = false;
     }
+
     activateStock(mgr, name, kind);
 }
+
 // Advance the pending preview on the owning UI thread. A successful split
 // builds, paints and reveals on separate draws so an unpainted model does not flash.
 void Draw(void* mgr) {
@@ -206,11 +230,14 @@ void Draw(void* mgr) {
         drawStock(mgr);
         return;
     }
+
     inDraw = true;
     auto* screen = currentScreen(mgr);
+
     if (!screen || !IsPainter(screenName(screen))) {
         inDraw = false;
         drawStock(mgr);
+
         return;
     }
 
@@ -227,6 +254,7 @@ void Draw(void* mgr) {
             ownerState && reinterpret_cast<void*>(ownerState + 0x70) == stage.request.scheme;
         if (currentChoice) {
             const auto t = GetTickCount64();
+
             if (ReadPaintArguments(pv, current) && SamePaint(current, stage.args)) {
                 stockPaint(nullptr, 8, current.model, current.palette, current.badge,
                            current.banner);
@@ -239,6 +267,7 @@ void Draw(void* mgr) {
                 originalApply(pv, stage.request.scheme);
                 Log("Paint bindings changed; stock refresh used\r\n");
             }
+
             revealScreen = screen;
             // Keep the new model hidden until a draw after painting, as in Reveal.
             drawStock(mgr);
@@ -266,6 +295,7 @@ void Draw(void* mgr) {
 
         if (!overlayShown && (!done || elapsed >= 45)) {
             overlayShown = SetLoading(screen, true);
+
             if (overlayShown) {
                 began = now;
                 frame = kFrames;
@@ -283,6 +313,7 @@ void Draw(void* mgr) {
                                ReadValue(pv - 0xE310, ownerState) && ownerState &&
                                reinterpret_cast<void*>(ownerState + 0x70) == job.scheme;
             CancelPending();
+
             if (valid) {
                 const auto t = GetTickCount64();
                 // Let the game advance from the model-build frame before exposing it.
@@ -290,12 +321,15 @@ void Draw(void* mgr) {
                 const bool held =
                     (revealScreen == screen) || overlayShown || SetLoading(screen, false, false);
                 capturedPaint = false;
+
                 if (held && stockPaint)
                     capturePreview = job.preview;
                 originalApply(job.preview, job.scheme);
                 capturePreview = nullptr;
+
                 if (capturedPaint) {
                     paintPhase = {job, captured, screen};
+
                     if (!overlayShown && GetTickCount64() - job.started >= 45) {
                         overlayShown = SetLoading(screen, true, false);
                         began = now;
@@ -304,9 +338,11 @@ void Draw(void* mgr) {
                     // fixed-duration animation. Advance the ring for that frame.
                     if (overlayShown) {
                         const auto next = (frame < kFrames ? frame + 1 : 0) % kFrames;
+
                         if (ApplyFrame(screen, next))
                             frame = next;
                     }
+
                     Log("Model built; paint queued for next draw\r\n");
                 } else if (held)
                     revealScreen = screen;
@@ -325,6 +361,7 @@ void Draw(void* mgr) {
         if (pending.work.id && overlayShown) {
             ++pending.painted;
             const unsigned step = static_cast<unsigned>((now - began) / kFrameMs % kFrames);
+
             if (step != frame && !stopped) {
                 if (ApplyFrame(screen, step))
                     frame = step;
@@ -342,4 +379,5 @@ void Draw(void* mgr) {
     drawStock(mgr);
     inDraw = false;
 }
+
 } // namespace kivren::preview

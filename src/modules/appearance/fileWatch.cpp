@@ -8,9 +8,12 @@ namespace {
 
 HANDLE assetWatch[2] = {INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
 }
+
 bool watchingAssets;
+
 void StopWatchingCustomFiles() {
     watchingAssets = false;
+
     for (auto& handle : assetWatch) {
         if (handle != INVALID_HANDLE_VALUE) {
             FindCloseChangeNotification(handle);
@@ -25,6 +28,7 @@ bool WatchCustomFiles() {
     wchar_t base[768]{};
 
     const auto n = GetEnvironmentVariableW(L"APPDATA", base, 768);
+
     if (n == 0 || n >= 768)
         return false;
 
@@ -54,12 +58,15 @@ bool AssetCheck() {
 
     for (auto& watcher : assetWatch) {
         const auto status = WaitForSingleObject(watcher, 0);
+
         if (status == WAIT_TIMEOUT)
             continue;
         ForgetSeed();
         ClearLooks("custom badges or banners changed");
+
         if (status != WAIT_OBJECT_0 || !FindNextChangeNotification(watcher)) {
             watchingAssets = false;
+
             for (auto& handle : assetWatch) {
                 if (handle != INVALID_HANDLE_VALUE)
                     FindCloseChangeNotification(handle);
@@ -72,4 +79,5 @@ bool AssetCheck() {
 
     return true;
 }
+
 } // namespace kivren::appearance

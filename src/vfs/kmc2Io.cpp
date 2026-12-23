@@ -32,16 +32,20 @@ string sha256Hex(const void* data, size_t size) {
 }
 
 namespace {
+
 DWORD storedBlockSize(const string& records, size_t blockIndex) {
     DWORD size;
     memcpy(&size, records.data() + blockIndex * blockRecordSize, 4);
+
     return size;
 }
+
 } // namespace
 
 } // namespace kmc2
 
 namespace {
+
 using kmc2::blockSize;
 }
 
@@ -58,7 +62,9 @@ bool Volume::Impl::readAndVerifyBlock(Handle& in, const string& records, size_t 
         if (!readExact(in.handle, buffer.data(), bytes, packReads)) {
             return false;
         }
+
         size_t used = bytes, out = n;
+
         if (expand(data + off, &out, buffer.data(), &used) != 0 || out != n || used != bytes) {
             return false;
         }
@@ -103,6 +109,7 @@ bool Volume::Impl::loadCacheIndex(Handle& cacheFile, string& hashes) try {
 
     istringstream lines(order);
     string key;
+
     while (getline(lines, key)) {
         auto metadata = fileMetadata.at(key);
         ensure(metadata.kind == 1 && isPackedFile(key) && metadata.size &&
@@ -113,6 +120,7 @@ bool Volume::Impl::loadCacheIndex(Handle& cacheFile, string& hashes) try {
 
     ensure(total && hashes.size() == kmc2::blockRecordSize * ((total + blockSize - 1) / blockSize));
     UInt64 stored = 0;
+
     for (size_t offset = 0; offset < total; offset += blockSize) {
         auto count = kmc2::storedBlockSize(hashes, offset / blockSize);
         ensure(count && count <= min(blockSize, total - offset));
@@ -120,11 +128,13 @@ bool Volume::Impl::loadCacheIndex(Handle& cacheFile, string& hashes) try {
     }
 
     ensure(UInt64(length) == kmc2::headerSize + indexSize + stored);
+
     return true;
 } catch (...) {
     cachedFiles.clear();
     total = 0;
     order.clear();
+
     return false;
 }
 
@@ -206,6 +216,7 @@ bool Volume::Impl::writeCacheAtCurrentPath() noexcept try {
 
         {
             lock_guard<mutex> l(cacheMutex);
+
             if (total == bytes) {
                 dirty = false;
             }
@@ -215,6 +226,7 @@ bool Volume::Impl::writeCacheAtCurrentPath() noexcept try {
             CloseHandle(handle.handle);
             handle.handle = INVALID_HANDLE_VALUE;
         }
+
         DeleteFileW(temp.c_str());
         throw;
     }

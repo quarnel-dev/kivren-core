@@ -5,6 +5,7 @@
 #include <intrin.h>
 
 namespace kivren::engine::dowde::skirmish {
+
 namespace {
 
 using AddItem = long (*)(void*, const char*, const void*, long, bool);
@@ -73,6 +74,7 @@ struct EngineLobby {
         auto* record = Record(index);
         const auto length = Field<std::size_t>(record, bindings::playerNameLength);
         const auto capacity = Field<std::size_t>(record, bindings::playerNameCapacity);
+
         if (length > 64 || length > capacity) {
             return 0;
         }
@@ -84,6 +86,7 @@ struct EngineLobby {
         }
 
         std::uint64_t hash = 14695981039346656037ull;
+
         for (std::size_t i = 0; i < length; ++i) {
             hash = (hash ^ name[i]) * 1099511628211ull;
         }
@@ -106,8 +109,10 @@ struct EngineLobby {
 void BeforeStartBattle(void* battle) {
     if (GetCurrentThreadId() == owner && chosenTable) {
         auto* setup = GameSetup();
+
         if (setup) {
             EngineLobby lobby{setup};
+
             if (lobby.Records() == chosenTable && rematch.PrepareStart(lobby)) {
                 trace("skirmish.rematch_role_restored", 0, 0);
             } else if (lobby.Records() != chosenTable ||
@@ -181,6 +186,7 @@ void OnSlotCommand(void* delegate, const std::size_t* row, const long* command) 
     const auto refresh = At<Refresh>(bindings::refreshPlayerRow);
 
     refreshing = true;
+
     if (kivren::skirmish::SwapWithComputer(lobby, target, previous)) {
         chosenTable = target ? lobby.Records() : nullptr;
         rematch.Arm(target);
@@ -188,6 +194,7 @@ void OnSlotCommand(void* delegate, const std::size_t* row, const long* command) 
         // Start Game still applies the stock team mode after this lobby change.
         refresh(form, static_cast<int>(previous));
     }
+
     refresh(form, static_cast<int>(target));
     refreshing = false;
 }
@@ -225,6 +232,7 @@ bool InstallSlotMenu(BYTE* gameImage, CatalogueLog log) {
                            reinterpret_cast<void*>(stockFind),
                            reinterpret_cast<void*>(&FindSlotItem))) {
         commandPatch.Disconnect();
+
         return false;
     }
 
@@ -233,6 +241,7 @@ bool InstallSlotMenu(BYTE* gameImage, CatalogueLog log) {
                               startPatch)) {
         findPatch.Disconnect();
         commandPatch.Disconnect();
+
         return false;
     }
 
@@ -247,6 +256,7 @@ bool StopSlotMenu() {
 
     chosenTable = nullptr;
     rematch.Arm(0);
+
     return DisconnectCatalogueCall(startPatch, trace) &&
         findPatch.Disconnect() && commandPatch.Disconnect();
 }

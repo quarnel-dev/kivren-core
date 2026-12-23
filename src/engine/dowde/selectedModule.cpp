@@ -38,11 +38,13 @@ const void* SelectedModule(BYTE* image, HMODULE self) {
 
     // Do not dereference an engine pointer or accept an unterminated filename.
     char filename[MAX_PATH]{};
+
     if (!Read(stack.top + kDllFilename, filename) ||
         !std::memchr(filename, '\0', sizeof(filename)) || !filename[0])
         return nullptr;
 
     HMODULE loaded = nullptr;
+
     if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, filename, &loaded) ||
         loaded != self)
         return nullptr;
@@ -59,4 +61,5 @@ bool ReadModuleName(const void* module, char (&name)[moduleNameCapacity]) {
 
     return name[0] != '\0';
 }
+
 } // namespace kivren::engine::dowde

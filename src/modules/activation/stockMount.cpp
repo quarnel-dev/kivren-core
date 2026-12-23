@@ -10,6 +10,7 @@
 #include "modules/activation/volume.hpp"
 
 namespace kivren::activation {
+
 namespace {
 
 namespace fsBindings = engine::dowde::filesystem;
@@ -25,6 +26,7 @@ bool wrapped;
 
 void Trace(const char* line, std::size_t = 0, unsigned long long = 0) {
     auto log = core::OpenDiagnosticLog(L"Core03Loader.log");
+
     if (log == INVALID_HANDLE_VALUE) {
         return;
     }
@@ -38,6 +40,7 @@ void Trace(const char* line, std::size_t = 0, unsigned long long = 0) {
 void* TryWrap(void* source, const wchar_t* path) noexcept try {
     auto actual = std::filesystem::absolute(path).lexically_normal();
     actual.make_preferred();
+
     if (!actual.has_filename()) {
         actual = actual.parent_path();
     }
@@ -54,6 +57,7 @@ void* TryWrap(void* source, const wchar_t* path) noexcept try {
                                  activeConfig.moduleFile.c_str())) {
             wrapped = true;
             Trace("vfs.stock-wrapped");
+
             return volume;
         }
 
@@ -68,6 +72,7 @@ void* TryWrap(void* source, const wchar_t* path) noexcept try {
 
 void* CreateMountedSource(const wchar_t* path, int mode, bool bind, bool extra) {
     auto* source = stockCreate(path, mode, bind, extra);
+
     if (GetCurrentThreadId() != activationThread || !source || !path || mode != 1 || !bind ||
         extra || wrapped) {
         return source;
@@ -84,11 +89,13 @@ bool StartStockMount(ActivationConfig&& config, CreateDiskSource stock) {
     }
 
     auto* image = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+
     if (!engine::dowde::Matches(image, fsBindings::hostTimestamp, fsBindings::hostImageSize)) {
         return false;
     }
 
     auto imported = *reinterpret_cast<CreateDiskSource*>(image + fsBindings::stockDataSourceImport);
+
     if (imported != stock) {
         return false;
     }

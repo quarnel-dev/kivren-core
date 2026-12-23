@@ -16,4 +16,5 @@ void CancelReadAhead();
 bool StopReadAhead();
 bool ReadAheadComplete(std::uint64_t id, unsigned& files);
 bool ConfigureReadAhead(const wchar_t* overlay, const wchar_t* index);
+
 } // namespace kivren::preview

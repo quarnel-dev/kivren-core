@@ -17,4 +17,5 @@ bool HasStableTestMount();
 // The caller must guarantee all catalogue entry points are quiescent and
 // engine record destructors are still usable. Never call this from DllMain.
 bool StopMapCatalogue();
+
 } // namespace kivren::catalogue

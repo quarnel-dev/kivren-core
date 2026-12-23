@@ -1,4 +1,5 @@
 #pragma once
+
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -7,6 +8,7 @@
 #include <cstdint>
 #include <array>
 #include <cstring>
+
 namespace kivren::vfs {
 
 namespace fs = std::filesystem;
@@ -17,6 +19,7 @@ template <class T> void requireValid(const T& value) {
         throw std::runtime_error("Invalid resource or incomplete I/O");
     }
 }
+
 // SGA v2 offsets point to compressed bytes. The preceding four bytes hold the CRC.
 struct SgaEntry {
     std::size_t archive;
@@ -43,4 +46,5 @@ class SgaArchive {
     static ByteBuffer decode(SgaEntry entry, const unsigned char* packed);
     ByteBuffer read(SgaEntry entry);
 };
+
 } // namespace kivren::vfs

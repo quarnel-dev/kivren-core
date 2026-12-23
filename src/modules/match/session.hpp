@@ -1,4 +1,5 @@
 #pragma once
+
 #include "resourceCache.hpp"
 #include "eventPreloader.hpp"
 #include "iconBlocks.hpp"
@@ -91,4 +92,5 @@ struct MatchSession {
 
     ByteBuffer demand(const std::string& resourceKey) noexcept;
 };
+
 } // namespace kivren::match::detail

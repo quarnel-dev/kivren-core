@@ -29,6 +29,7 @@ SetVisibleFn setVisible;
 Unary constructProxy, destroyProxy;
 ApplyFn originalApply;
 PaintFn stockPaint;
+
 namespace {
 
 bool installed;
@@ -39,11 +40,13 @@ void PatchLog(const char* line, std::size_t, unsigned long long) {
     Log(line);
     Log("\r\n");
 }
+
 HANDLE logFile = INVALID_HANDLE_VALUE;
 
 template <class T> T Get(HMODULE mod, const char* name) {
     return reinterpret_cast<T>(GetProcAddress(mod, name));
 }
+
 } // namespace
 
 void Log(const char* line) {
@@ -77,6 +80,7 @@ bool ConnectPreview(BYTE* game) {
 
     originalApply = reinterpret_cast<ApplyFn>(game + targets[0]);
     stockPaint = reinterpret_cast<PaintFn>(game + targets[2]);
+
     for (unsigned i = 0; i < 3; ++i) {
         if (!engine::dowde::ConnectCatalogueCall(game, points[i], targets[i], hooks[i],
                                                 &PatchLog, previewPatches[i])) {
@@ -98,9 +102,11 @@ void Arm(const wchar_t* overlay, const wchar_t* index) {
     logFile = kivren::core::OpenDiagnosticLog(L"PainterPreview.log");
     auto* game = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
     auto ui = GetModuleHandleW(L"UserInterface.dll");
+
     if (!engine::dowde::Matches(game, 0x6B112A2B, 0x18ED000) ||
         !engine::dowde::Matches(reinterpret_cast<BYTE*>(ui), 0x6B112A76, 0x230000)) {
         Log("Unexpected game or UI build; static fallback\r\n");
+
         return;
     }
 
@@ -124,6 +130,7 @@ void Arm(const wchar_t* overlay, const wchar_t* index) {
     destroyProxy = Get<Unary>(ui, kivren::engine::dowde::exports::destroyWidgetProxy);
 
     const bool readAheadConfigured = ConfigureReadAhead(overlay, index);
+
     if (!setVisible || !constructProxy || !destroyProxy || !readAheadConfigured) {
         Log("Preview UI or catalog unavailable; stock fallback\r\n");
         return;
@@ -133,21 +140,27 @@ void Arm(const wchar_t* overlay, const wchar_t* index) {
         !getWidget || !constructLabel || !destroyLabel || !unbind || !bindRaw || !bindChild ||
         !setTexture) {
         Log("Missing UI API; static fallback\r\n");
+
         return;
     }
 
     auto* drawSlot = reinterpret_cast<void* volatile*>(game + kDrawSlot);
     auto* activateSlot = reinterpret_cast<void* volatile*>(game + kActivateSlot);
+
     if (*drawSlot != reinterpret_cast<void*>(drawStock) ||
         *activateSlot != reinterpret_cast<void*>(activateStock)) {
         Log("Unexpected draw or activate target; static fallback\r\n");
+
         return;
     }
+
     // Runtime retains the DLL for this mount. Both stock slots must match.
     owner = GetCurrentThreadId();
+
     if (!activatePatch.Connect(activateSlot, reinterpret_cast<void*>(activateStock),
                                reinterpret_cast<void*>(&Activate))) {
         Log("Activate slot unavailable; static fallback\r\n");
+
         return;
     }
 
@@ -159,6 +172,7 @@ void Arm(const wchar_t* overlay, const wchar_t* index) {
     Log(installed && ConnectPreview(game) ? "Selection preview armed\r\n"
                                           : "Stock preview fallback\r\n");
 }
+
 } // namespace
 
 bool StopPreviewBindings() {
@@ -184,6 +198,7 @@ bool StopPreviewBindings() {
     Log("preview.stopped\r\n");
     installed = false;
     owner = 0;
+
     if (logFile != INVALID_HANDLE_VALUE) {
         CloseHandle(logFile);
         logFile = INVALID_HANDLE_VALUE;
@@ -191,6 +206,7 @@ bool StopPreviewBindings() {
 
     return true;
 }
+
 } // namespace kivren::preview
 
 void InstallPainterPreview(const wchar_t* overlay, const wchar_t* index) {

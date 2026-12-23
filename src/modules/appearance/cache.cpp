@@ -26,6 +26,7 @@ struct CachedLook {
 constexpr unsigned kMaxLooks = 16;
 // The native test retains at most one non-active appearance.
 constexpr unsigned kNativeTestMaxLooks = 1;
+
 struct InactiveLooks {
     CachedLook entries[kMaxLooks]{};
 };
@@ -42,12 +43,14 @@ void ForgetSeed() {
     startupSeed = {};
     startupMenuDrawn = false;
 }
+
 bool frontEndEligible = true;
 // Destroy only objects whose ownership was transferred into this cached entry,
 // using their validated engine deleters. Borrowed objects have no deleters here.
 void ReleaseLook(CachedLook& look) {
     const auto saved = look;
     look = {};
+
     if (saved.deleteChoice)
         saved.deleteChoice(reinterpret_cast<void*>(saved.identity.choice), 1);
     if (saved.deleteBanner)
@@ -65,6 +68,7 @@ void ClearLooks(const char* reason) {
     inactive = nullptr;
     const bool hadActive = active.identity.choice != 0;
     active = {}; // Borrowed from scene; the engine owns these objects.
+
     if (old) {
         for (auto& look : old->entries) {
             if (look.identity.choice) {
@@ -72,6 +76,7 @@ void ClearLooks(const char* reason) {
                 ++count;
             }
         }
+
         old->~InactiveLooks();
         HeapFree(GetProcessHeap(), 0, old);
     }
@@ -88,6 +93,7 @@ void InvalidateCommander(void* model) {
         return;
 
     const auto actor = reinterpret_cast<std::uintptr_t>(model);
+
     if (startupSeed.identity.actor == actor)
         ForgetSeed();
     if (active.identity.actor == actor)
@@ -114,6 +120,7 @@ void ObserveCacheScreen(const char* label) {
 CachedLook* SlotFor(const char* race, bool create) {
     if (!inactive && create) {
         void* mem = HeapAlloc(GetProcessHeap(), 0, sizeof(InactiveLooks));
+
         if (mem)
             inactive = new (mem) InactiveLooks{};
     }
@@ -123,8 +130,10 @@ CachedLook* SlotFor(const char* race, bool create) {
 
     CachedLook* free{};
     const auto limit = nativeRetainTest ? kNativeTestMaxLooks : kMaxLooks;
+
     for (unsigned index = 0; index < limit; ++index) {
         auto& entry = inactive->entries[index];
+
         if (entry.identity.choice && std::strcmp(entry.key.race, race) == 0)
             return &entry;
 
@@ -138,6 +147,7 @@ CachedLook* SlotFor(const char* race, bool create) {
 bool ReadLook(SceneIdentity state, CachedLook& result) {
     CachedLook candidate{};
     candidate.identity = state;
+
     if (!ReadAppearance(state.choice, candidate.key) || !candidate.key.race[0] ||
         !candidate.key.scheme[0] || !FindDeleter(state.choice, candidate.deleteChoice) ||
         !FindDeleter(state.banner, candidate.deleteBanner))
@@ -149,10 +159,12 @@ bool ReadLook(SceneIdentity state, CachedLook& result) {
 
 void CaptureLook(void* scene) {
     active = {};
+
     if (!lifecycleVerified || !frontEndEligible || !watchingAssets)
         return;
 
     SceneIdentity now{};
+
     if (ReadScene(scene, now))
         ReadLook(now, active);
 }
@@ -173,15 +185,18 @@ void CommitVisibleSeed(void* manager) {
 
     const auto seed = startupSeed;
     ForgetSeed();
+
     if (!ReadSceneState(reinterpret_cast<void*>(seed.identity.scene), now) ||
         now.index != seed.identity.index || now.actor != seed.identity.actor ||
         now.resource != seed.identity.resource || now.model != seed.identity.model ||
         now.choice != seed.identity.choice || now.banner != seed.identity.banner) {
         Log("cache.seed.discarded", nullptr, "scene changed before MainMenu");
+
         return;
     }
 
     CachedLook confirmed{};
+
     if (!ReadLook(now, confirmed) || !SameAppearance(seed.key, confirmed.key)) {
         Log("cache.seed.discarded", nullptr, "appearance changed before MainMenu");
         return;
@@ -197,12 +212,14 @@ void OnAppearanceSeed(void* scene, const wchar_t* name) {
         applyAppearance(scene, name);
         return;
     }
+
     ForgetSeed();
     ClearLooks("front-end initialization");
     const auto start = Stamp();
     applyAppearance(scene, name);
     const auto elapsed = MicrosSince(start);
     SceneIdentity now{};
+
     if (lifecycleVerified && (!nativeAssetsTest || catalogue::HasStableTestMount()) &&
         AssetCheck() && ReadSceneState(scene, now))
         ReadLook(now, startupSeed);
@@ -242,6 +259,7 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
         if (inactive && !sameMount) {
             ClearLooks("test profile changed");
         }
+
         if (sameMount && eligible && CanReuseNativeLook(current, name)) {
             Log("cache.native.hit", scene, active.key.race, MicrosSince(start));
             return;
@@ -249,12 +267,15 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
 
         const auto stockStart = Stamp();
         applyAppearance(scene, name);
+
         if (sameMount) {
             CaptureLook(scene);
         } else {
             active = {};
         }
+
         Log("cache.native.stock", scene, active.key.race, MicrosSince(stockStart));
+
         return;
     }
 
@@ -269,6 +290,7 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
             current.choice == active.identity.choice && current.banner == active.identity.banner &&
             SameAppearance(active.key, request)) {
             Log("cache.hit.active", scene, request.race, MicrosSince(start));
+
             return;
         }
 
@@ -303,18 +325,22 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
 
         if (next.identity.choice) {
             DeleteSchemeFn oldChoice{}, oldBanner{};
+
             if (slots && FindDeleter(slots[0], oldChoice) && FindDeleter(slots[1], oldBanner)) {
                 const auto choice = slots[0], banner = slots[1];
                 slots[0] = next.identity.choice;
                 slots[1] = next.identity.banner;
+
                 if (oldChoice)
                     oldChoice(reinterpret_cast<void*>(choice), 1);
                 if (oldBanner)
                     oldBanner(reinterpret_cast<void*>(banner), 1);
                 CaptureLook(scene);
                 Log("cache.hit.race", scene, request.race, MicrosSince(start));
+
                 return;
             }
+
             ReleaseLook(next);
         }
 
@@ -336,4 +362,5 @@ void OnAppearanceBack(void* scene, const wchar_t* name) {
     CaptureLook(scene);
     Log("cache.stock", scene, active.key.race, MicrosSince(stockStart));
 }
+
 } // namespace kivren::appearance

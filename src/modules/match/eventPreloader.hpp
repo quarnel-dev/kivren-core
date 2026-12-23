@@ -1,4 +1,5 @@
 #pragma once
+
 #include "source.hpp"
 #include <mutex>
 
@@ -23,4 +24,5 @@ struct EventPreloader {
     ByteBuffer take(const std::string& resourceKey);
     void prepare(const ResourceSource& source) noexcept;
 };
+
 } // namespace kivren::match::detail

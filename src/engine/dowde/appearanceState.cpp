@@ -7,6 +7,7 @@
 namespace kivren::appearance {
 
 constexpr std::uintptr_t kSchemeVtable = 0x144A6C0;
+
 template <class T> bool Read(std::uintptr_t address, T& result) {
     SIZE_T read{};
     return address &&
@@ -26,14 +27,17 @@ static_assert(sizeof(GameString) == 32);
 
 template <class Char, std::size_t N> bool ReadString(std::uintptr_t address, Char (&out)[N]) {
     GameString str{};
+
     if (!Read(address, str) || str.size >= N || str.size > str.capacity)
         return false;
 
     const auto bytes = (str.size + 1) * sizeof(Char);
+
     if (str.capacity < 16 / sizeof(Char)) {
         std::memcpy(out, str.data, bytes);
     } else {
         SIZE_T read{};
+
         if (!str.heap ||
             !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(str.heap), out, bytes,
                                &read) ||
@@ -60,6 +64,7 @@ bool ReadAppearance(std::uintptr_t choice, AppearanceKey& key) {
 bool ReadSceneState(void* scene, SceneIdentity& s) {
     s.scene = reinterpret_cast<std::uintptr_t>(scene);
     std::uintptr_t begin{}, end{};
+
     if (!scene || !Read(s.scene + 0x88, begin) || !Read(s.scene + 0x90, end) ||
         !Read(s.scene + 0xA0, s.index) || s.index < 0 || !begin || end < begin ||
         static_cast<ULONG>(s.index) >= (end - begin) / 0x48 ||
@@ -76,6 +81,7 @@ bool ReadSceneWindow(SceneIdentity& s) {
     s.window = GetForegroundWindow();
     DWORD pid{};
     RECT r{};
+
     if (!s.window || !GetWindowThreadProcessId(s.window, &pid) || pid != GetCurrentProcessId() ||
         IsIconic(s.window) || !GetClientRect(s.window, &r))
         return false;
@@ -102,7 +108,9 @@ bool FindDeleter(std::uintptr_t object, DeleteSchemeFn& deleter) {
         deleter = nullptr;
         return true;
     }
+
     std::uintptr_t vtable{}, target{};
+
     if (!Read(object, vtable) || !Read(vtable, target) || !IsExecutableInGame(target))
         return false;
 
@@ -137,18 +145,21 @@ bool FetchRequestedKey(const SceneIdentity& current, const wchar_t* name, Appear
     const auto candidate =
         reinterpret_cast<std::uintptr_t>(manager ? loadScheme(manager, name) : nullptr);
     DeleteSchemeFn deleter{};
+
     if (!candidate || candidate == current.choice || !IsScheme(candidate) ||
         !FindDeleter(candidate, deleter))
         return false;
 
     const auto ok = ReadAppearance(candidate, key) && key.race[0] && key.scheme[0];
     deleter(reinterpret_cast<void*>(candidate), 1);
+
     return ok;
 }
 
 std::uintptr_t* WritablePair(const SceneIdentity& current) {
     auto* objects = reinterpret_cast<std::uintptr_t*>(current.scene + 0xA8);
     MEMORY_BASIC_INFORMATION region{};
+
     if (VirtualQuery(objects, &region, sizeof region) != sizeof region ||
         region.State != MEM_COMMIT || region.Protect != PAGE_READWRITE ||
         reinterpret_cast<std::uintptr_t>(objects + 2) >
@@ -158,4 +169,5 @@ std::uintptr_t* WritablePair(const SceneIdentity& current) {
 
     return objects;
 }
+
 } // namespace kivren::appearance

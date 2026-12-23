@@ -17,6 +17,7 @@ bool SwapWithComputer(Lobby& lobby, std::size_t target, std::size_t& previous) {
     }
 
     const auto count = lobby.Size();
+
     if (count < 2 || count > maxSlots || target >= count ||
         lobby.Role(target) != computerRole) {
         return false;

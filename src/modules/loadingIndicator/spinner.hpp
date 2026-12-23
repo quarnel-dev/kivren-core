@@ -11,4 +11,5 @@ constexpr ULONGLONG kFrameMs = 72;
 
 bool ApplyFrame(void* screen, unsigned next);
 bool SetLoading(void* screen, bool visible, bool showModel = false);
+
 } // namespace kivren::loadingIndicator

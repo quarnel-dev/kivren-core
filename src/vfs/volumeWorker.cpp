@@ -46,6 +46,7 @@ bool Volume::Impl::checkVolume() {
     if (!sourceUnchanged()) {
         invalid = true;
         notifyReaders();
+
         return false;
     }
 
@@ -57,12 +58,14 @@ Volume::Impl::~Impl() {
         lock_guard<mutex> l(idleLock);
         cancel = true;
     }
+
     idle.notify_all();
 
     if (worker.joinable()) {
         if (workerStage != dataReady) {
             CancelSynchronousIo(worker.native_handle());
         }
+
         worker.join();
     }
 
@@ -73,6 +76,7 @@ Volume::Impl::~Impl() {
 #endif
 
     FindCloseChangeNotification(watch);
+
     if (data) {
         VirtualFree(data, 0, MEM_RELEASE);
     }
@@ -137,10 +141,12 @@ bool Volume::Impl::waitUntilReady(size_t limit) {
     if (!done()) {
         auto start = GetTickCount64();
         unique_lock<mutex> lock(readerMutex);
+
         if (!readerWake.wait_for(lock, chrono::seconds(60), done)) {
             invalid = true;
             readerWake.notify_all();
         }
+
         waitMs += GetTickCount64() - start;
     }
 
@@ -168,6 +174,7 @@ void Volume::Impl::waitAndSaveLearnedFiles() {
             saveCache();
             lock.lock();
             idle.wait(lock, [&] { return cancel.load(); });
+
             return;
         }
 

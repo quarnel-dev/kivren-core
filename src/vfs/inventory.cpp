@@ -14,10 +14,12 @@ using namespace std;
 namespace fs = std::filesystem;
 
 namespace {
+
 using Id = unsigned long long;
 
 struct DirectoryHandle {
     HANDLE handle;
+
     explicit DirectoryHandle(const fs::path& path, DWORD access = FILE_READ_ATTRIBUTES) {
         handle = CreateFileW(
             path.c_str(), access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
@@ -26,6 +28,7 @@ struct DirectoryHandle {
     }
 
     DirectoryHandle(const DirectoryHandle&) = delete;
+
     ~DirectoryHandle() {
         CloseHandle(handle);
     }
@@ -34,6 +37,7 @@ struct DirectoryHandle {
         BY_HANDLE_FILE_INFORMATION info{};
         ensure(GetFileInformationByHandle(handle, &info));
         ensure(!(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT));
+
         return Id(info.nFileIndexHigh) << 32 | info.nFileIndexLow;
     }
 };
@@ -63,6 +67,7 @@ struct DirectorySnapshot {
 
         for (;;) {
             ++directoryQueries;
+
             if (!GetFileInformationByHandleEx(directory.handle, FileIdBothDirectoryInfo,
                                               buffer.data(), DWORD(buffer.size()))) {
                 ensure(GetLastError() == ERROR_NO_MORE_FILES);
@@ -86,6 +91,7 @@ struct DirectorySnapshot {
                 if (!record->NextEntryOffset) {
                     break;
                 }
+
                 offset += record->NextEntryOffset;
                 ensure(offset < buffer.size());
             }
@@ -113,6 +119,7 @@ bool Volume::Impl::normalizeScopedPath(const char* path, string& key) const {
     }
 
     key = normalizePath(path);
+
     if (key.size() >= MAX_PATH || key.find_first_of(":?*") != string::npos) {
         return false;
     }
@@ -133,12 +140,15 @@ bool Volume::Impl::normalizeScopedPath(const char* path, string& key) const {
 
     for (size_t i = 0; i < key.size();) {
         size_t end = key.find('\\', i);
+
         if (end == string::npos) {
             end = key.size();
         }
+
         if (end == i || key[end - 1] == '.' || key[end - 1] == ' ') {
             return false;
         }
+
         i = end + 1;
     }
 
@@ -177,14 +187,17 @@ void Volume::Impl::scan() {
         snapshot.collect(directory / prefix, prefix, &cancel);
 
         string key = options.subtree + "\\";
+
         for (auto c : prefix) {
             key += char(c);
         }
+
         key = normalizePath(key);
         auto& children = directoryListings[key];
 
         for (auto& child : snapshot.order) {
             string leaf;
+
             for (auto c : child) {
                 ensure(c >= 32 && c < 127);
                 leaf += char(c);
@@ -235,6 +248,7 @@ void Volume::Impl::scan() {
 
 #ifdef K_VFS_WITH_KMC2
     ensure(sourceUnchanged() && !cancel);
+
     if (!capacity) {
         return;
     }

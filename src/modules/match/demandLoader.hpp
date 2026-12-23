@@ -40,4 +40,5 @@ class Loader {
     void tick(bool force = false) noexcept;
     vfs::Status read(const char* path, const char* extension, vfs::Blob& out) noexcept;
 };
+
 } // namespace kivren::match

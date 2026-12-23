@@ -33,6 +33,7 @@ Volume::~Volume() = default;
 Status Volume::stat(const char* path, Metadata& out) const noexcept try {
     out = {};
     string key;
+
     if (!p->normalizeScopedPath(path, key)) {
         return Status::outside;
     }
@@ -43,6 +44,7 @@ Status Volume::stat(const char* path, Metadata& out) const noexcept try {
 
     const auto& catalog = p->fileMetadata;
     auto it = catalog.find(key);
+
     if (it == catalog.end()) {
         return Status::missing;
     }
@@ -57,6 +59,7 @@ Status Volume::stat(const char* path, Metadata& out) const noexcept try {
 Status Volume::list(const char* path, vector<string>& out) const noexcept try {
     out.clear();
     string key;
+
     if (!p->normalizeScopedPath(path, key)) {
         return Status::outside;
     }
@@ -67,6 +70,7 @@ Status Volume::list(const char* path, vector<string>& out) const noexcept try {
 
     const auto& dirs = p->directoryListings;
     auto it = dirs.find(key + "\\");
+
     if (it == dirs.end()) {
         return Status::missing;
     }
@@ -80,6 +84,7 @@ Status Volume::list(const char* path, vector<string>& out) const noexcept try {
 Status Volume::read(const char* path, Blob& out) const noexcept try {
     out = {};
     string key;
+
     if (!p->normalizeScopedPath(path, key)) {
         return Status::outside;
     }
@@ -90,11 +95,13 @@ Status Volume::read(const char* path, Blob& out) const noexcept try {
 
     const auto& catalog = p->fileMetadata;
     auto it = catalog.find(key);
+
     if (it == catalog.end() || it->second.kind != 1) {
         return Status::missing;
     }
 
     const auto n = it->second.size;
+
     if (n == 0) {
         return Status::ok;
     }
@@ -114,6 +121,7 @@ Status Volume::read(const char* path, Blob& out) const noexcept try {
         CreateFileW((p->root / key).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                     FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     LARGE_INTEGER size{};
+
     if (f.handle == INVALID_HANDLE_VALUE || !GetFileSizeEx(f.handle, &size) ||
         UInt64(size.QuadPart) != n) {
         return Status::unavailable;
@@ -122,6 +130,7 @@ Status Volume::read(const char* path, Blob& out) const noexcept try {
     Blob bytes;
     bytes.data.reset(malloc(n));
     bytes.size = n;
+
     if (!bytes.data || !Impl::readExact(f.handle, bytes.data.get(), n, p->sourceReads) ||
         !p->checkVolume()) {
         return Status::unavailable;

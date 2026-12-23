@@ -20,6 +20,7 @@ struct MenuReadiness {
     void followWarningLog() noexcept try {
         wchar_t app[32768];
         auto n = GetEnvironmentVariableW(L"APPDATA", app, 32768);
+
         if (!n || n >= 32768) {
             return;
         }
@@ -30,6 +31,7 @@ struct MenuReadiness {
                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
         LARGE_INTEGER zero{};
+
         if (log != INVALID_HANDLE_VALUE &&
             !SetFilePointerEx(log, zero, nullptr, FILE_END)) {
             closeLog();
@@ -48,6 +50,7 @@ struct MenuReadiness {
 
         for (int index = 0; index < 16; ++index) {
             DWORD got{};
+
             if (!ReadFile(log, buf, sizeof buf, &got, nullptr)) {
                 closeLog();
                 return false;
@@ -58,6 +61,7 @@ struct MenuReadiness {
             }
 
             logTail.append(buf, got);
+
             if (logTail.find(marker) != std::string::npos) {
                 closeLog();
                 return true;
@@ -71,6 +75,7 @@ struct MenuReadiness {
         return false;
     } catch (...) {
         closeLog();
+
         return false;
     }
 

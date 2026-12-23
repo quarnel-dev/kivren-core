@@ -10,7 +10,9 @@ constexpr ULONGLONG pollIntervalMs = 32;
 constexpr ULONGLONG matchTimeoutMs = 5 * 60 * 1000;
 constexpr int maxBlocksPerPoll = 8;
 constexpr std::size_t maxPendingLine = 64 * 1024;
+
 } // namespace
+
 void Loader::prepare(bool idle) {
     if (job || log == INVALID_HANDLE_VALUE) {
         return;

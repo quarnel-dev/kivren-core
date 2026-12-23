@@ -20,6 +20,7 @@ void InstallPainterPreview(const wchar_t* overlay, const wchar_t* index);
 void InstallPainterSceneCache(bool nativeAssetsTest);
 
 namespace {
+
 using namespace kivren::engine::dowde;
 // This wrapper and its six direct call sites were verified on DoW DE 2.11.1.1.
 // They run the game module shutdown, not the frontend transition into a match.
@@ -46,6 +47,7 @@ SoundManagerFn getSoundManager;
 
 void Trace(const char* line, std::size_t = 0, unsigned long long = 0) {
     const auto file = kivren::core::OpenDiagnosticLog(L"ModuleLifetime.log");
+
     if (file == INVALID_HANDLE_VALUE)
         return;
 
@@ -74,10 +76,12 @@ bool RestoreShutdown() {
         if (patch.call && !OwnsCatalogueCall(patch))
             return false;
     }
+
     for (auto& patch : shutdownPatches) {
         if (!DisconnectCatalogueCall(patch, &Trace))
             return false;
     }
+
     return DisconnectCatalogueCall(frontendPatch, &Trace);
 }
 
@@ -101,6 +105,7 @@ bool StopFeatures() {
 void BeforeModuleShutdown(void* context) {
     if (GetCurrentThreadId() == owner && SelectedModule(image, self) == attachedModule) {
         Trace("shutdown.seen");
+
         if (StopFeatures() && RestoreShutdown()) {
             Trace("shutdown.detached");
             attachedModule = nullptr;
@@ -124,6 +129,7 @@ bool AttachShutdown() {
                                   &Trace, shutdownPatches[i]))
             return false;
     }
+
     return true;
 }
 }
@@ -132,6 +138,7 @@ namespace kivren::core {
 
 void InstallFeatures() {
     image = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+
     if (!Matches(image, 0x6b112a2b, 0x18ed000) || attachedModule)
         return;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -141,10 +148,12 @@ void InstallFeatures() {
 
     const auto* selected = SelectedModule(image, self);
     Trace(selected ? "interface.active" : "interface.not_selected");
+
     if (!selected)
         return;
 
     stockShutdown = reinterpret_cast<ShutdownFn>(image + stockShutdownRva);
+
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                             reinterpret_cast<LPCWSTR>(&InstallFeatures), &safetyReference))
         return;
@@ -158,22 +167,26 @@ void InstallFeatures() {
     needsFrontendCleanup = false;
     frontendPrepared = false;
     getSoundManager = reinterpret_cast<SoundManagerFn>(image + soundManagerGetter);
+
     if (!AttachShutdown() ||
         !ConnectCatalogueCall(image, frontendCleanupCall, soundManagerGetter,
                               reinterpret_cast<std::uintptr_t>(&BeforeFrontendCleanup),
                               &Trace, frontendPatch)) {
         Trace("shutdown.install_failed");
+
         if (RestoreShutdown()) {
             attachedModule = nullptr;
             FreeLibrary(safetyReference);
             safetyReference = nullptr;
         }
+
         return;
     }
 
     kivren::activation::StartActivation(moduleName);
     // The native Painter test needs the lazy catalogue path to verify its mount.
     InstallMapSearchAndCache(!nativeTest && options.prewarmMaps);
+
     if (options.painterAssets && !nativeTest) {
         needsFrontendCleanup = true;
         InstallPainterPreview(options.overlay, options.index);

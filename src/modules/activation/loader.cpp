@@ -10,7 +10,9 @@
 #include "modules/activation/stockMount.hpp"
 
 namespace kivren::activation {
+
 namespace {
+
 namespace fsBindings = engine::dowde::filesystem;
 
 using AddSourceAlias = bool (*)(const char*, const char*, long, void*);
@@ -37,14 +39,17 @@ void logActivation(const char* event) {
         cache.sourceReads, cache.packReads);
 
     auto log = core::OpenDiagnosticLog(L"Core03Loader.log");
+
     if (log == INVALID_HANDLE_VALUE) {
         return;
     }
 
     DWORD written{};
+
     if (n > 0 && n < int(sizeof line)) {
         WriteFile(log, line, DWORD(n), &written, nullptr);
     }
+
     CloseHandle(log);
 }
 
@@ -56,9 +61,11 @@ void StartActivation(const char* name) {
     }
 
     auto filesystem = GetModuleHandleW(fsBindings::moduleName);
+
     if (!engine::dowde::Matches(reinterpret_cast<BYTE*>(filesystem), fsBindings::imageTimestamp,
                                 fsBindings::imageSize)) {
         logActivation("unsupported");
+
         return;
     }
 
@@ -75,6 +82,7 @@ void StartActivation(const char* name) {
     }
 
     auto config = ReadActivationConfig(name);
+
     if (!config) {
         return;
     }
@@ -85,6 +93,7 @@ void StartActivation(const char* name) {
     }
 
     void* disk = createDiskSource(config->dataRoot.c_str(), 1, true, false);
+
     if (!disk) {
         logActivation("missing-root");
         return;
@@ -130,4 +139,5 @@ bool StopActivation() {
     wrapperCreated = false;
     return true;
 }
+
 } // namespace kivren::activation

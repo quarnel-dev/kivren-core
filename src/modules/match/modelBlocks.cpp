@@ -10,6 +10,7 @@ constexpr unsigned texturesBeforeGrouping = 15;
 constexpr unsigned modelsBeforeGrouping = 2;
 constexpr uint64_t maxRetained = 160ull << 20;
 constexpr uint64_t memoryReserve = 512ull << 20;
+
 } // namespace
 
 void ModelBlocks::finish() noexcept {

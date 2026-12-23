@@ -37,4 +37,5 @@ struct SceneIdentity {
     HWND window{};
     LONG width{}, height{};
 };
+
 } // namespace kivren::engine::dowde

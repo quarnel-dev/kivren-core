@@ -2,6 +2,7 @@
 #include <windows.h>
 #include "sgaArchive.hpp"
 #include "zlibBindings.hpp"
+
 namespace kivren::vfs {
 
 namespace {
@@ -44,7 +45,9 @@ uint32_t crc(const ByteBuffer& bytes) {
 
     return ~checksum;
 }
+
 } // namespace
+
 bool SgaArchive::decoderAvailable() noexcept {
     return resolveDecoder() != nullptr;
 }

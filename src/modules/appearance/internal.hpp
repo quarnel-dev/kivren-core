@@ -62,4 +62,5 @@ void CommitVisibleSeed(void* manager);
 
 void OnAppearanceSeed(void* scene, const wchar_t* name);
 void OnAppearanceBack(void* scene, const wchar_t* name);
+
 } // namespace kivren::appearance

@@ -92,6 +92,7 @@ bool hasMemoryHeadroom() {
     return GlobalMemoryStatusEx(&memory) &&
            std::min(memory.ullAvailPhys, memory.ullAvailPageFile) >= minimumAvailable;
 }
+
 } // namespace
 
 void EventPreloader::observe(const std::string& key, const ByteBuffer& payload) noexcept try {
@@ -242,4 +243,5 @@ void EventPreloader::prepare(const ResourceSource& source) noexcept try {
 } catch (...) {
     ++failures;
 }
+
 } // namespace kivren::match::detail

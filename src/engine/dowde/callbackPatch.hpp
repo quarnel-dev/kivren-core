@@ -16,12 +16,14 @@ struct CallbackPatch {
     static bool Replace(void* volatile* at, void* expected, void* value) {
         DWORD previous{};
         auto* page = const_cast<void**>(at);
+
         if (!VirtualProtect(page, sizeof(void*), PAGE_READWRITE, &previous))
             return false;
 
         const auto* old = InterlockedCompareExchangePointer(at, value, expected);
         DWORD ignored{};
         VirtualProtect(page, sizeof(void*), previous, &ignored);
+
         return old == expected;
     }
 
@@ -46,4 +48,5 @@ struct CallbackPatch {
         return true;
     }
 };
+
 } // namespace kivren::engine::dowde

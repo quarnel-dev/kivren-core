@@ -9,4 +9,5 @@ void AttachSearch(void* state);
 void SetSearchArmed(bool enabled);
 bool HasSearchBindings();
 bool ReleaseSearchWidgets();
+
 } // namespace kivren::search

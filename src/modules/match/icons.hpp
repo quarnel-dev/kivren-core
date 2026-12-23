@@ -1,4 +1,5 @@
 #pragma once
+
 #include "links.hpp"
 #include <set>
 
@@ -10,6 +11,7 @@ struct IconCatalog {
     std::set<std::string> stems;
     std::size_t files = 0;
     std::size_t invalid = 0;
+
     struct Parser {
         static constexpr std::size_t entryBytes = 12;
         static constexpr uint32_t iconKeyHash = 0x931d540e;
@@ -110,4 +112,5 @@ struct IconCatalog {
         }
     }
 };
+
 } // namespace kivren::match::plan

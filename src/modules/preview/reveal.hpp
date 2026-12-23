@@ -9,4 +9,5 @@ bool ResetFrontendPreview();
 void QueueApply(void* preview, void* scheme);
 void SplitPaint(void* reserved, unsigned options, void* model, void* palette, void* badge,
                 void* banner);
+
 } // namespace kivren::preview

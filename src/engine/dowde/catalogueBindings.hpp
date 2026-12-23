@@ -26,4 +26,5 @@ bool ConnectCatalogueIndirectCall(BYTE* image, std::uintptr_t callRva, std::uint
                                   CatalogueCallPatch& patch);
 bool OwnsCatalogueCall(const CatalogueCallPatch& patch);
 bool DisconnectCatalogueCall(CatalogueCallPatch& patch, CatalogueLog log);
+
 } // namespace kivren::engine::dowde

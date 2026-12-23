@@ -31,6 +31,7 @@ static bool ConnectCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t orig
     const auto origin = reinterpret_cast<std::uintptr_t>(call) & ~(step - 1);
 
     BYTE* thunk = nullptr;
+
     for (std::uintptr_t delta = step; delta < 0x10000000 && !thunk; delta += step)
         thunk = static_cast<BYTE*>(VirtualAlloc(reinterpret_cast<void*>(origin + delta), 4096,
                                                 MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
@@ -42,9 +43,11 @@ static bool ConnectCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t orig
     std::memcpy(thunk + sizeof(jump), &destination, sizeof(destination));
 
     DWORD previous;
+
     if (!VirtualProtect(thunk, 4096, PAGE_EXECUTE_READ, &previous) ||
         !FlushInstructionCache(GetCurrentProcess(), thunk, 14)) {
         VirtualFree(thunk, 0, MEM_RELEASE);
+
         return false;
     }
 
@@ -54,6 +57,7 @@ static bool ConnectCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t orig
     if (diff < INT32_MIN || diff > INT32_MAX ||
         !VirtualProtect(call, length, PAGE_EXECUTE_READWRITE, &previous)) {
         VirtualFree(thunk, 0, MEM_RELEASE);
+
         return false;
     }
 
@@ -62,6 +66,7 @@ static bool ConnectCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t orig
 
     const bool flushed = !!FlushInstructionCache(GetCurrentProcess(), call, length);
     bool reverted = false;
+
     if (!flushed) {
         std::memcpy(call + offset, &oldDisplacement, sizeof(oldDisplacement));
         reverted = !!FlushInstructionCache(GetCurrentProcess(), call, length);
@@ -81,6 +86,7 @@ static bool ConnectCall(BYTE* image, std::uintptr_t callRva, std::uintptr_t orig
     // If both flushes failed, keep the relay alive and record the uncertain site.
     // Unloading must not proceed until this site is proven to be stock.
     patch = {call, thunk, oldDisplacement, relative, indirect};
+
     if (!flushed)
         log("call_flush_uncertain", 0, 0);
 
@@ -105,6 +111,7 @@ bool OwnsCatalogueCall(const CatalogueCallPatch& patch) {
 
     std::int32_t displacement{};
     std::memcpy(&displacement, patch.call + (patch.indirect ? 2 : 1), sizeof(displacement));
+
     return displacement == patch.installed;
 }
 
@@ -118,18 +125,22 @@ bool DisconnectCatalogueCall(CatalogueCallPatch& patch, CatalogueLog log) {
     }
 
     DWORD previous;
+
     if (!VirtualProtect(patch.call, (patch.indirect ? 6 : 5), PAGE_EXECUTE_READWRITE, &previous))
         return false;
 
     std::memcpy(patch.call + (patch.indirect ? 2 : 1), &patch.stock, sizeof(patch.stock));
     const bool flushed = !!FlushInstructionCache(GetCurrentProcess(), patch.call, (patch.indirect ? 6 : 5));
+
     if (!flushed) {
         std::memcpy(patch.call + (patch.indirect ? 2 : 1), &patch.installed, sizeof(patch.installed));
+
         if (!FlushInstructionCache(GetCurrentProcess(), patch.call, (patch.indirect ? 6 : 5)))
             log("call_rollback_uncertain", 0, 0);
     }
 
     DWORD ignore;
+
     if (!VirtualProtect(patch.call, (patch.indirect ? 6 : 5), previous, &ignore))
         log("protection_restore_failed", 0, 0);
 
@@ -142,4 +153,5 @@ bool DisconnectCatalogueCall(CatalogueCallPatch& patch, CatalogueLog log) {
     patch = {};
     return true;
 }
+
 } // namespace kivren::engine::dowde

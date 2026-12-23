@@ -28,6 +28,7 @@ bool StopWatch(Watch& w) {
             return false;
 
         DWORD ignored = 0;
+
         if (!GetOverlappedResult(w.directory, &w.operation, &ignored, TRUE) &&
             GetLastError() != ERROR_OPERATION_ABORTED)
             return false;
@@ -55,6 +56,7 @@ bool StopWatch(Watch& w) {
 bool ArmWatch(Watch& w) {
     w.operation = {};
     w.operation.hEvent = w.event;
+
     if (!ResetEvent(w.event))
         return false;
 
@@ -88,11 +90,13 @@ bool EndsIn(const wchar_t* name, size_t len, const wchar_t* suffix) {
 bool IsNewModProfile(const wchar_t* name, size_t length) {
     constexpr wchar_t prefix[] = L"Profiles\\Profile";
     constexpr size_t prefixLength = sizeof(prefix) / sizeof(*prefix) - 1;
+
     if (length <= prefixLength || _wcsnicmp(name, prefix, prefixLength) != 0) {
         return false;
     }
 
     auto index = prefixLength;
+
     while (index < length && name[index] >= L'0' && name[index] <= L'9') {
         ++index;
     }
@@ -115,6 +119,7 @@ enum class WatchRoot { game, appData };
 bool MapChange(const FILE_NOTIFY_INFORMATION& notification, WatchRoot root) {
     const auto len = notification.FileNameLength / sizeof(wchar_t);
     const auto* name = notification.FileName;
+
     for (const wchar_t* suffix : {L".sga", L".sgb", L".sgm", L".scar", L".tga", L".dds", L".png",
                                   L".rtx", L".module", L".ucs", L".zip"})
         if (EndsIn(name, len, suffix))
@@ -131,6 +136,7 @@ bool MapChange(const FILE_NOTIFY_INFORMATION& notification, WatchRoot root) {
     // this catches cache-invalidating mod and Scenarios directory moves.
     if (notification.Action != FILE_ACTION_MODIFIED) {
         size_t leaf = len;
+
         while (leaf && name[leaf - 1] != L'\\')
             --leaf;
         for (size_t i = leaf; i < len; ++i)
@@ -145,15 +151,18 @@ bool MapChange(const FILE_NOTIFY_INFORMATION& notification, WatchRoot root) {
 // File notifications invalidate cached records. A failed watcher is not evidence
 // that the map files stayed the same.
 enum class Change { none, changed, failed };
+
 Change Poll(Watch& w, WatchRoot root) {
     constexpr size_t header = offsetof(FILE_NOTIFY_INFORMATION, FileName);
 
     bool changed = false;
+
     for (unsigned batch = 0; batch < 16; ++batch) {
         if (!w.pending)
             return Change::failed;
 
         const DWORD wait = WaitForSingleObject(w.event, 0);
+
         if (wait == WAIT_TIMEOUT)
             return changed ? Change::changed : Change::none;
 
@@ -162,25 +171,30 @@ Change Poll(Watch& w, WatchRoot root) {
 
         DWORD used = 0;
         const bool completed = !!GetOverlappedResult(w.directory, &w.operation, &used, FALSE);
+
         if (!completed && GetLastError() == ERROR_IO_INCOMPLETE)
             return Change::failed;
 
         w.pending = false;
+
         if (!completed || !used || used > sizeof(w.buffer))
             return Change::failed;
 
         size_t offset = 0;
+
         for (;;) {
             if (used - offset < header)
                 return Change::failed;
 
             const auto* item = reinterpret_cast<const FILE_NOTIFY_INFORMATION*>(w.buffer + offset);
             const size_t span = item->NextEntryOffset ? item->NextEntryOffset : used - offset;
+
             if (span < header || span > used - offset || item->FileNameLength % sizeof(wchar_t) ||
                 item->FileNameLength > span - header)
                 return Change::failed;
 
             changed |= MapChange(*item, root);
+
             if (!item->NextEntryOffset)
                 break;
             if (span % alignof(DWORD) || span == used - offset)
@@ -195,6 +209,7 @@ Change Poll(Watch& w, WatchRoot root) {
 
     return Change::failed;
 }
+
 } // namespace
 
 bool EnsureWatches() {
@@ -203,14 +218,17 @@ bool EnsureWatches() {
     wchar_t game[MAX_PATH]{}, data[MAX_PATH]{};
     const DWORD g = GetModuleFileNameW(nullptr, game, MAX_PATH);
     const DWORD d = GetEnvironmentVariableW(L"APPDATA", data, MAX_PATH);
+
     if (!g || g >= MAX_PATH || !d || d + sizeof(relative) / sizeof(*relative) > MAX_PATH)
         return false;
 
     wchar_t* slash = std::wcsrchr(game, L'\\');
+
     if (!slash)
         return false;
     *slash = 0;
     std::memcpy(data + d, relative, sizeof(relative));
+
     return OpenWatch(gameWatch, game) && OpenWatch(dataWatch, data);
 }
 
@@ -226,4 +244,5 @@ bool PollChanges(bool& changed) {
     changed = a == Change::changed || b == Change::changed;
     return a != Change::failed && b != Change::failed;
 }
+
 } // namespace kivren::catalogue

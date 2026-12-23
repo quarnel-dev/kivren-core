@@ -1,10 +1,12 @@
 #pragma once
+
 #include "source.hpp"
 
 namespace kivren::match::detail {
 
 struct ModelBlocks {
     static constexpr std::size_t MiB = 1ull << 20;
+
     struct Entry {
         SgaEntry entry;
         std::size_t group;
@@ -43,4 +45,5 @@ struct ModelBlocks {
     ByteBuffer demand(const std::string& resourceKey, SgaEntry entry,
                       const std::function<ByteBuffer(uint64_t, std::size_t)>& fetch) noexcept;
 };
+
 } // namespace kivren::match::detail

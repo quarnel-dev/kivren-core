@@ -21,6 +21,7 @@ bool isRegularFile(const fs::path& path) {
     return attributes != INVALID_FILE_ATTRIBUTES &&
            !(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
 }
+
 // Count nested legacy packs but never load or evict them. Do not follow junctions.
 uint64_t nestedUsage(const fs::path& root) {
     uint64_t bytes = 0;
@@ -486,4 +487,5 @@ bool ResourceCache::commit() {
 
     return writePending(queue);
 }
+
 } // namespace kivren::match::detail

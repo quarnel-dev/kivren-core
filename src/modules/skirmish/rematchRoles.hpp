@@ -16,6 +16,7 @@ public:
     template <typename Lobby>
     bool PrepareStart(Lobby& lobby) {
         const auto count = lobby.Size();
+
         if (lobby.Mode() != offlineMode || count > maxSlots || target == 0 ||
             target >= count) {
             return false;
@@ -29,6 +30,7 @@ public:
             for (std::size_t slot = 0; slot < count; ++slot) {
                 names[slot] = lobby.NameToken(slot);
                 roles[slot] = lobby.Role(slot);
+
                 if (!names[slot] || (slot != target && roles[slot] == humanRole)) {
                     return false;
                 }
@@ -57,6 +59,7 @@ public:
 
         lobby.SetRole(0, computerRole);
         lobby.SetRole(target, humanRole);
+
         return true;
     }
 

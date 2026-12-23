@@ -10,7 +10,9 @@
 
 using namespace std;
 namespace fs = std::filesystem;
+
 namespace {
+
 using namespace kivren::vfs;
 using kivren::activation::MenuReadiness;
 namespace fsBindings = kivren::engine::dowde::filesystem;
@@ -25,6 +27,7 @@ using OpaquePtr = void*;
 template <class T> T resolveFilesystemExport(const char* name) {
     auto p = GetProcAddress(GetModuleHandleW(fsBindings::moduleName), name);
     ensure(p);
+
     return reinterpret_cast<T>(p);
 }
 
@@ -32,7 +35,9 @@ template <class R, class... A> R callSlot(OpaquePtr p, int index, A... args) {
     auto fn = (*reinterpret_cast<OpaquePtr**>(p))[index];
     return reinterpret_cast<R (*)(OpaquePtr, A...)>(fn)(p, args...);
 }
+
 atomic<UInt64> typeQueries{}, fast{}, delegated{}, lists{}, liveVolumes{};
+
 Options makeVolumeOptions(const wchar_t* path, const wchar_t* game, MenuReadiness& menu,
                           bool cached) {
     Options opt;
@@ -48,6 +53,7 @@ Options makeVolumeOptions(const wchar_t* path, const wchar_t* game, MenuReadines
 
     wchar_t local[32768];
     auto n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, 32768);
+
     if (n && n < 32768) {
         opt.fallbackDir = fs::path(local) / "Kivren/Cache/Mods/v2";
     }
@@ -68,9 +74,11 @@ struct ActivationVolume {
     OpaquePtr disk;
     MenuReadiness menu;
     std::unique_ptr<Volume> volume;
+
     Stats activationStats() const {
         return volume ? volume->stats() : Stats{};
     }
+
     kivren::match::Loader match;
     atomic<UInt64> misses{};
 
@@ -91,6 +99,7 @@ struct ActivationVolume {
         if (fs::is_directory(fs::path(path) / "attrib")) {
             volume = std::make_unique<Volume>(makeVolumeOptions(path, game, menu, cached));
         }
+
         activeVolume = this;
         ++liveVolumes;
     }
@@ -111,11 +120,13 @@ struct ActivationVolume {
 
     OpaquePtr makeRamStream(Blob& payload) {
         auto* storage = malloc(fsBindings::ramStreamSize);
+
         if (!storage) {
             return nullptr;
         }
 
         auto* stream = constructRamStream(storage);
+
         if (attachRamStream(stream, payload.data.get(), payload.size, true, 1)) {
             payload.data.release();
             return stream;
@@ -123,17 +134,21 @@ struct ActivationVolume {
 
         destroyRamStream(stream);
         free(storage);
+
         return nullptr;
     }
 
     virtual OpaquePtr open(const char* path, int mode) {
         if (mode == 1 && path) {
             auto ext = strrchr(path, '.');
+
             if (!ext || _stricmp(ext, ".rgd")) {
                 match.tick();
+
                 if (match.running()) {
                     Blob payload;
                     auto result = match.read(path, ext, payload);
+
                     if (result == Status::missing) {
                         return nullptr;
                     }
@@ -145,6 +160,7 @@ struct ActivationVolume {
                     }
                 }
             }
+
             if (volume && ext && !_stricmp(ext, ".rgd")) {
                 Blob bytes;
                 auto status = volume->read(path, bytes);
@@ -155,6 +171,7 @@ struct ActivationVolume {
 
                 if (status == Status::ok && bytes.size) {
                     match.observe(path, bytes);
+
                     if (auto* stream = makeRamStream(bytes)) {
                         return stream;
                     }
@@ -180,6 +197,7 @@ struct ActivationVolume {
 
     virtual bool access(const char* path, int mode) {
         Metadata info;
+
         if (mode == 1 && volume && isAuthoritative(volume->stat(path, info))) {
             return info.kind != Kind::missing;
         }
@@ -190,6 +208,7 @@ struct ActivationVolume {
     virtual int type(const char* path) {
         ++typeQueries;
         Metadata info;
+
         if (volume && isAuthoritative(volume->stat(path, info))) {
             ++fast;
             return int(info.kind);
@@ -200,6 +219,7 @@ struct ActivationVolume {
 
     virtual UInt64 time(const char* path) {
         Metadata info;
+
         if (volume && isAuthoritative(volume->stat(path, info))) {
             return info.modified;
         }
@@ -215,12 +235,14 @@ struct ActivationVolume {
 
         string key(path);
         auto sep = key.find_last_of("\\/");
+
         if (sep == string::npos) {
             return false;
         }
 
         auto mask = key.substr(sep + 1);
         filtered = mask != "*" && mask != "*.*";
+
         if (filtered && _stricmp(mask.c_str(), "*.rgd") && _stricmp(mask.c_str(), "*.lua")) {
             return false;
         }
@@ -260,7 +282,9 @@ struct ActivationVolume {
         return callSlot<bool>(disk, fsBindings::sourceSlot::isModified, p);
     }
 };
+
 } // namespace
+
 namespace kivren::activation {
 
 VolumeStats ReadVolumeStats() noexcept {

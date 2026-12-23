@@ -48,6 +48,7 @@ void appendDependencies(const std::string& resourceKey, const ByteBuffer& payloa
         plan::textures(text, emit);
     }
 }
+
 } // namespace
 
 void LobbyPreloader::launch() {

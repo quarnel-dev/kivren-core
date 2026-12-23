@@ -1,4 +1,5 @@
 #pragma once
+
 #include "vfs/demand.hpp"
 #include "vfs/sgaArchive.hpp"
 #include "links.hpp"
@@ -72,6 +73,7 @@ struct ResourceSource {
     std::vector<ArchiveProbes> exclusivePaths;
     unsigned diskHits = 0;
     unsigned archiveHits = 0;
+
     explicit ResourceSource(const std::vector<std::string>& mounts,
                             std::function<bool()> proceed = {});
     bool valid() const;
@@ -81,4 +83,5 @@ struct ResourceSource {
   private:
     void collectArchiveProbes();
 };
+
 } // namespace kivren::match::detail

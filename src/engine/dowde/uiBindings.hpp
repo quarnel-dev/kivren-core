@@ -49,4 +49,5 @@ inline constexpr char activateScreenByPointer[] =
 inline constexpr char doInputScreenManager[] = "?DoInput@ScreenManager@UI@@QEAAXXZ";
 inline constexpr char flushScreenManager[] = "?Flush@ScreenManager@UI@@QEAAXXZ";
 inline constexpr char updateScreenManager[] = "?Update@ScreenManager@UI@@QEAAXM@Z";
+
 } // namespace kivren::engine::dowde::exports

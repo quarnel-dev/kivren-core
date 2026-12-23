@@ -128,6 +128,7 @@ void collectDependency(const fs::path& base, const std::wstring& name, std::set<
         collectDependency(base, dependency, visited, guards);
     }
 }
+
 // Keep the legacy UA tag so existing loose-file segments remain readable.
 std::string profileTag(const fs::path& folder, const fs::path& data) {
     std::string name = folder.filename().u8string();
@@ -147,6 +148,7 @@ std::string profileTag(const fs::path& folder, const fs::path& data) {
 
     return tag;
 }
+
 } // namespace
 
 Profile resolve(fs::path data, fs::path module) {
@@ -213,4 +215,5 @@ Profile resolve(fs::path data, fs::path module) {
 
     return result;
 }
+
 } // namespace kivren::match::detail

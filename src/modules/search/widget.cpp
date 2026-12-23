@@ -18,12 +18,14 @@ using catalogue::EngineVector;
 using catalogue::kMaxRecords;
 using catalogue::kRecordBytes;
 using catalogue::Log;
+
 namespace {
 
 // ABI bridge only for the two small callback objects used by the stock UI.
 // MSVC stores the inline function object pointer at byte 0x38. The callback
 // arguments are references, as in the game's own OnEditTextChanged adapter.
 struct FunctionObject;
+
 struct FunctionVtable {
     FunctionObject* (*copy)(const FunctionObject*, void*);
     FunctionObject* (*move)(FunctionObject*, void*);
@@ -32,9 +34,11 @@ struct FunctionVtable {
     void (*drop)(FunctionObject*, bool);
     const void* (*target)(const FunctionObject*);
 };
+
 struct FunctionObject {
     const FunctionVtable* vtable;
 };
+
 struct NativeFunction {
     FunctionObject object;
     BYTE storage[48]{};
@@ -77,8 +81,10 @@ template <class T> T Ui(const char* exportName) {
 template <class T> T GameImport(uintptr_t rva) {
     T function;
     std::memcpy(&function, image + rva, sizeof(function));
+
     return function;
 }
+
 PtrFn getWidget;
 PtrFn getParent;
 LookupFn findChild;
@@ -103,6 +109,7 @@ bool searchArmed;
 void PublishSelection(BYTE* owner, const void* record) {
     void* fn = nullptr;
     std::memcpy(&fn, owner + 0x1370, sizeof(fn));
+
     if (!fn)
         return;
 
@@ -111,6 +118,7 @@ void PublishSelection(BYTE* owner, const void* record) {
         reinterpret_cast<void (*)(void*, const void* const*)>(vtable[2])(fn, &record);
         return;
     }
+
     alignas(16) BYTE copy[kRecordBytes]{};
     catalogue::CopyRecord(copy, record);
     record = copy;
@@ -128,12 +136,14 @@ void ApplyFilter(const wchar_t* query) {
 
     auto* owner = static_cast<BYTE*>(searchOwner);
     auto* list = owner + 0x2a0;
+
     if (!getWidget(list) || owner[0x13f8] || !owner[0x13f9])
         return;
 
     auto* catalogue = reinterpret_cast<const EngineVector*>(owner + 0x1320);
 
     size_t count = 0;
+
     if (!Count(*catalogue, count) || count != originalRows)
         return;
 
@@ -143,10 +153,12 @@ void ApplyFilter(const wchar_t* query) {
 
     // Cap the copied query at 80 wide characters; the 81st slot is for the terminator.
     size_t chars = 0;
+
     while (chars < 80 && query[chars])
         ++chars;
     wchar_t current[81]{};
     std::memcpy(current, query, chars * sizeof(wchar_t));
+
     if (!std::wcscmp(current, queryText))
         return;
 
@@ -162,17 +174,20 @@ void ApplyFilter(const wchar_t* query) {
     long selectedNewRow = -1;
     const void* selectedRecord = nullptr;
     size_t visible = 0;
+
     for (size_t i = 0; i < originalRows; ++i) {
         const auto id = rowId[i];
         const BYTE* rec = reinterpret_cast<const BYTE*>(catalogue->begin +
                                                         static_cast<size_t>(id) * kRecordBytes);
         const auto* title = reinterpret_cast<const wchar_t*>(rec + 0x30);
+
         if (!Matches(title, current))
             continue;
         alignas(16) BYTE localized[64]{};
         const auto* label = makeLoc(localized, title);
         addRow(list, reinterpret_cast<const char*>(rec + 0x1484), label, id, false);
         destroyLoc(localized);
+
         if (id == selectedId) {
             selectedNewRow = static_cast<long>(visible);
             selectedRecord = rec;
@@ -206,6 +221,7 @@ void SetSearchChrome(bool hasText) {
         return;
 
     auto* parent = getParent(searchWidget);
+
     if (!parent)
         return;
 
@@ -213,12 +229,14 @@ void SetSearchChrome(bool hasText) {
         alignas(16) BYTE hintProxy[4096]{};
         constructHint(hintProxy);
         bindEdit(hintProxy, hint);
+
         if (getWidget(hintProxy) == hint)
             setVisible(hintProxy, !hasText);
         destroyHint(hintProxy);
     }
 
     auto* clear = findChild(parent, "btnKivrenClearSearch");
+
     if (clear && clearConstructed && getWidget(clearProxy) == clear)
         setVisible(clearProxy, hasText);
 }
@@ -234,10 +252,12 @@ void TextChanged(FunctionObject*, void* const* proxy, const wchar_t* const* text
 const void* NoType(const FunctionObject*) {
     return nullptr;
 }
+
 void DropInline(FunctionObject*, bool) {}
 const void* CallbackTarget(const FunctionObject* self) {
     return self;
 }
+
 const FunctionVtable callback = {CopyInline, MoveInline, TextChanged,
                                  NoType,     DropInline, CallbackTarget};
 void ClearClicked(FunctionObject*, void* const* proxy) {
@@ -248,6 +268,7 @@ void ClearClicked(FunctionObject*, void* const* proxy) {
     SetSearchChrome(false);
     ApplyFilter(L"");
 }
+
 const FunctionVtable clearCallback = {
     CopyInline, MoveInline, reinterpret_cast<decltype(FunctionVtable::invoke)>(&ClearClicked),
     NoType,     DropInline, CallbackTarget};
@@ -268,6 +289,7 @@ bool ResolveSearchUi(BYTE* gameImage, DWORD ownerThread) {
     // 0x4f93 is the Widget lookup called by WidgetProxy::DoBind. Verify
     // the export's matching implementation before using the internal thunk.
     const BYTE* implementation = uiImage + 0x6a0d0;
+
     if (std::memcmp(implementation + 0x30, lookupCall, sizeof(lookupCall)) || lookup[0] != 0xe9)
         return false;
 
@@ -314,11 +336,13 @@ void AttachSearch(void* state) {
     auto* owner = static_cast<BYTE*>(state);
     auto* list = owner + 0x2a0;
     auto* widget = getWidget(list);
+
     if (!widget)
         return;
 
     auto* parent = getParent(widget);
     auto* edit = parent ? findChild(parent, "editKivrenMapSearch") : nullptr;
+
     if (!edit) {
         Log("field_missing");
         return;
@@ -327,6 +351,7 @@ void AttachSearch(void* state) {
     size_t count = 0;
     const long rows = getRowCount(list);
     auto* cat = reinterpret_cast<const EngineVector*>(owner + 0x1320);
+
     if (!Count(*cat, count) || rows < 1 || static_cast<size_t>(rows) != count) {
         Log("list_not_ready");
         return;
@@ -334,11 +359,13 @@ void AttachSearch(void* state) {
 
     for (long i = 0; i < rows; ++i) {
         rowId[i] = getRowData(list, i);
+
         if (rowId[i] < 0 || static_cast<size_t>(rowId[i]) >= count)
             return;
     }
 
     updatingSearch = true;
+
     if (editConstructed && getWidget(textProxy) != edit) {
         destroyEdit(textProxy);
         editConstructed = false;
@@ -353,6 +380,7 @@ void AttachSearch(void* state) {
     }
 
     auto* clear = findChild(parent, "btnKivrenClearSearch");
+
     if (clearConstructed && getWidget(clearProxy) != clear) {
         destroyClear(clearProxy);
         clearConstructed = false;
@@ -365,6 +393,7 @@ void AttachSearch(void* state) {
         const NativeFunction native{FunctionObject{&clearCallback}};
         bindClicked(clearProxy, &native);
     }
+
     searchWidget = edit;
     searchOwner = owner;
     originalRows = count;
@@ -378,6 +407,7 @@ void AttachSearch(void* state) {
 void SetSearchArmed(bool enabled) {
     searchArmed = enabled;
 }
+
 bool ReleaseSearchWidgets() {
     if (!HasSearchBindings())
         return true;
@@ -409,4 +439,5 @@ bool HasSearchBindings() {
     // attachments alone does not remove callbacks already installed.
     return editConstructed || clearConstructed;
 }
+
 } // namespace kivren::search

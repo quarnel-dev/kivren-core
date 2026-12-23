@@ -1,4 +1,5 @@
 #pragma once
+
 #include "source.hpp"
 
 namespace kivren::match::detail {
@@ -9,4 +10,5 @@ struct Profile {
 };
 
 Profile resolve(fs::path data, fs::path module);
+
 } // namespace kivren::match::detail

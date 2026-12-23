@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include "modules/appearance/internal.hpp"
+
 std::uintptr_t SpinnerDrawHook();
 std::uintptr_t SpinnerActivateHook();
 
@@ -43,18 +44,22 @@ const char* ScreenLeaf(const char* label) {
         return "";
 
     const auto* slash = std::strrchr(label, '/');
+
     if (slash)
         label = slash + 1;
     const auto* bslash = std::strrchr(label, '\\');
+
     if (bslash)
         label = bslash + 1;
     return label;
 }
+
 } // namespace
 
 long long Stamp() {
     LARGE_INTEGER tick;
     QueryPerformanceCounter(&tick);
+
     return tick.QuadPart;
 }
 
@@ -70,6 +75,7 @@ bool Main(const char* label) {
 bool ShowingMain(void* manager) {
     return Main(ScreenLabel(currentScreen(manager)));
 }
+
 namespace {
 
 bool Target(const char* label) {
@@ -90,10 +96,12 @@ void OnActivate(void* mgr, void* screen, int kind) {
     const char* name = GetCurrentThreadId() == uiThread ? ScreenLabel(screen) : "";
     ObserveCacheScreen(name);
     const bool target = Target(name);
+
     if (target)
         Mark(name);
     const auto start = target ? Stamp() : 0;
     activateScreen(mgr, screen, kind);
+
     if (target)
         Log("ui.activate.return", screen, "", MicrosSince(start));
 }
@@ -101,10 +109,12 @@ void OnActivate(void* mgr, void* screen, int kind) {
 void OnActivateByName(void* mgr, const char* name, int kind) {
     ObserveCacheScreen(name);
     const bool target = GetCurrentThreadId() == uiThread && Target(name);
+
     if (target)
         Mark(name);
     const auto start = target ? Stamp() : 0;
     activateByName(mgr, name, kind);
+
     if (target)
         Log("ui.activate.return", nullptr, "", MicrosSince(start));
 }
@@ -112,8 +122,10 @@ void OnActivateByName(void* mgr, const char* name, int kind) {
 void OnInput(void* mgr) {
     const auto start = Stamp();
     processInput(mgr);
+
     if (Watch()) {
         const auto us = MicrosSince(start);
+
         if (us >= 30000)
             Log("ui.input.slow", nullptr, ScreenLabel(currentScreen(mgr)), us);
     }
@@ -122,6 +134,7 @@ void OnInput(void* mgr) {
 void OnFlush(void* mgr) {
     const auto start = Stamp();
     flushScreens(mgr);
+
     if (GetCurrentThreadId() == uiThread) {
         if (const auto* current = currentScreen(mgr))
             ObserveCacheScreen(ScreenLabel(current));
@@ -129,6 +142,7 @@ void OnFlush(void* mgr) {
 
     if (Watch()) {
         const auto us = MicrosSince(start);
+
         if (us >= 30000)
             Log("ui.flush.slow", nullptr, ScreenLabel(currentScreen(mgr)), us);
     }
@@ -137,8 +151,10 @@ void OnFlush(void* mgr) {
 void OnUpdate(void* mgr, float dt) {
     const auto start = Stamp();
     updateScreens(mgr, dt);
+
     if (Watch()) {
         const auto us = MicrosSince(start);
+
         if (us >= 30000)
             Log("ui.update.slow", nullptr, ScreenLabel(currentScreen(mgr)), us);
     }
@@ -148,10 +164,12 @@ void OnDraw(void* mgr) {
     const auto start = Stamp();
     drawScreens(mgr);
     CommitVisibleSeed(mgr);
+
     if (Watch()) {
         const auto us = MicrosSince(start);
         void* screen = currentScreen(mgr);
         const auto* name = ScreenLabel(screen);
+
         if (drawPending && Target(name) && expectMain == Main(name)) {
             drawPending = false;
             Log("ui.draw.first", screen, name, us);
@@ -159,10 +177,12 @@ void OnDraw(void* mgr) {
             Log("ui.draw.slow", screen, name, us);
     }
 }
+
 } // namespace
 
 bool ConnectTiming(BYTE* image) {
     const auto ui = GetModuleHandleW(L"UserInterface.dll");
+
     if (!ui)
         return false;
     // Each slot must still point to the named stock UI export. Install as a set or not at all.
@@ -220,10 +240,12 @@ bool ConnectTiming(BYTE* image) {
 
     for (std::size_t i = 0; i < sizeof(slots) / sizeof(*slots); ++i) {
         const auto& slot = slots[i];
+
         if (!timingPatches[i].Connect(reinterpret_cast<void* volatile*>(image + slot.rva),
                                       reinterpret_cast<void*>(slot.stock),
                                       reinterpret_cast<void*>(slot.observer))) {
             StopTiming();
+
             return false;
         }
     }
@@ -250,4 +272,5 @@ bool StopTiming() {
     drawPending = false;
     return true;
 }
+
 } // namespace kivren::appearance

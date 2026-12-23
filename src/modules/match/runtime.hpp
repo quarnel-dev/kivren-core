@@ -1,4 +1,5 @@
 #pragma once
+
 #include "session.hpp"
 #include "telemetry.hpp"
 
@@ -56,4 +57,5 @@ class MatchRuntime {
     void join();
     ~MatchRuntime();
 };
+
 } // namespace kivren::match::detail

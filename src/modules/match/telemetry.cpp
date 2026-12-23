@@ -77,4 +77,5 @@ void metrics(const char* stage, const MatchSession& session, unsigned count) noe
 
     CloseHandle(log);
 }
+
 } // namespace kivren::match::detail

@@ -91,6 +91,7 @@ void Log(const char* event, size_t count, unsigned long long us) {
     char line[128];
     const int n = std::snprintf(line, sizeof(line), "%s,%zu,%llu\r\n", event, count, us);
     DWORD written;
+
     if (n > 0 && n < static_cast<int>(sizeof(line)))
         WriteFile(logFile, line, n, &written, nullptr);
 }
@@ -109,6 +110,7 @@ void ClearCache() {
 // Never share a snapshot across module changes, even if a widget is reused.
 bool RefreshActiveModule() {
     const auto* selected = engine::dowde::SelectedModule(image, self);
+
     if (selected != activeModule) {
         ClearCache();
         activeModule = selected;
@@ -128,6 +130,7 @@ void OpenLog() {
 bool OfflineClickInStack() {
     void* frames[12]{};
     const auto n = CaptureStackBackTrace(0, 12, frames, nullptr);
+
     for (unsigned i = 0; i + 2 < n; ++i)
         if (frames[i] == image + 0xcb4b82 && frames[i + 1] == image + 0xc54804 &&
             frames[i + 2] == image + 0xc53324)
@@ -138,6 +141,7 @@ bool OfflineClickInStack() {
 unsigned long long MicrosSince(LARGE_INTEGER before) {
     LARGE_INTEGER after{};
     QueryPerformanceCounter(&after);
+
     return static_cast<unsigned long long>(after.QuadPart - before.QuadPart) * 1000000ULL /
            static_cast<unsigned long long>(frequency.QuadPart);
 }
@@ -148,8 +152,10 @@ __declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
     if (GetCurrentThreadId() != uiThread || withinCall || !cacheAllowed ||
         (!offlineRefresh && !OfflineClickInStack()) || !RefreshActiveModule()) {
         makeCatalogue(manager, out);
+
         return;
     }
+
     withinCall = true;
     const bool first = !firstClickSeen;
     firstClickSeen = true;
@@ -158,6 +164,7 @@ __declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
     size_t count = 0;
     const bool validEmpty = out && Count(*out, count) && count == 0;
     bool changed = false;
+
     if (cacheAllowed && !PollChanges(changed)) {
         cacheAllowed = false;
         Log("watch_lost");
@@ -173,6 +180,7 @@ __declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
     if (cacheAllowed && validEmpty && savedCount) {
         for (size_t i = 0; i < savedCount; ++i) {
             const BYTE* from = savedRecords + i * kRecordBytes;
+
             if (out->end == out->capacity)
                 growAndAppend(out, reinterpret_cast<void*>(out->end), from);
             else {
@@ -180,18 +188,22 @@ __declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
                 out->end += kRecordBytes;
             }
         }
+
         Log(first ? "first_hit" : "hit", savedCount, MicrosSince(before));
         cachedVector = out;
         withinCall = false;
         return;
     }
+
     makeCatalogue(manager, out);
     const auto elapsed = MicrosSince(before);
     count = 0;
     const bool built = out && Count(*out, count) && count != 0;
     Log(first ? "first_native" : "native", count, elapsed);
+
     if (cacheAllowed && validEmpty && built) {
         bool changedDuringBuild = false;
+
         if (!PollChanges(changedDuringBuild)) {
             cacheAllowed = false;
             Log("watch_lost");
@@ -207,6 +219,7 @@ __declspec(noinline) void CachedCatalogue(void* manager, EngineVector* out) {
             Log("stored", savedCount);
         }
     }
+
     withinCall = false;
 }
 
@@ -222,6 +235,7 @@ bool DisposeTemporary(EngineVector& list) {
 
     uintptr_t block = list.begin;
     size_t bytes = list.capacity - list.begin;
+
     if (bytes >= 4096) {
         std::memcpy(&block, reinterpret_cast<const void*>(list.begin - sizeof(uintptr_t)),
                     sizeof(block));
@@ -246,6 +260,7 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     // Do not carry records across a second mount. Clear the snapshot and
     // leave future catalogue calls on the stock path.
     const bool owner = GetCurrentThreadId() == uiThread;
+
     if (owner && cacheAllowed) {
         remounted |= startupSeen;
         ClearCache();
@@ -254,6 +269,7 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     }
 
     reinterpret_cast<FinalizeFn>(image + kStartupOriginal)(context);
+
     if (!owner || !cacheAllowed || !RefreshActiveModule())
         return;
 
@@ -273,16 +289,19 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     using GetManagerFn = void* (*)();
     void* manager = reinterpret_cast<GetManagerFn>(image + kWorldManagerGetter)();
     bool changed = false;
+
     if (!manager || !PollChanges(changed)) {
         Log("prewarm_not_ready");
         return;
     }
+
     EngineVector temp{};
     LARGE_INTEGER before{};
     QueryPerformanceCounter(&before);
     makeCatalogue(manager, &temp);
     const auto elapsed = MicrosSince(before);
     size_t count = 0;
+
     if (Count(temp, count) && count && PollChanges(changed) && !changed) {
         for (size_t i = 0; i < count; ++i)
             copyRecord(savedRecords + i * kRecordBytes,
@@ -293,21 +312,25 @@ __declspec(noinline) void FinalizeModuleAndPrewarm(void* context) {
     }
 
     const bool disposed = DisposeTemporary(temp);
+
     if (!disposed) {
         cacheAllowed = false;
         ClearCache();
         Log("prewarm_cleanup_uncertain");
     }
+
     Log(savedCount ? "prewarm_ready" : "prewarm_discarded", count, elapsed);
 }
 
 using RefreshFn = void (*)(void*, const void*);
+
 __declspec(noinline) void OpenSearchList(void* state, const void* current) {
     // This call originates only in the verified offline skirmish screen.
     // The existing catalogue cache still owns cold/warm map enumeration.
     offlineRefresh = true;
     reinterpret_cast<RefreshFn>(image + kRefreshMapList)(state, current);
     offlineRefresh = false;
+
     if (GetCurrentThreadId() == uiThread && RefreshActiveModule())
         search::AttachSearch(state);
 }
@@ -316,9 +339,11 @@ __declspec(noinline) void ReopenMapList(void* state, const void* current) {
     // Change Map rebuilds the same offline list. Only authorize this refresh
     // after a verified offline opening, with the same catalogue vector.
     const auto refresh = reinterpret_cast<RefreshFn>(image + kRefreshMapList);
+
     if (GetCurrentThreadId() != uiThread || offlineRefresh || !RefreshActiveModule() ||
         !firstClickSeen || cachedVector != static_cast<BYTE*>(state) + 0x1320) {
         refresh(state, current);
+
         return;
     }
 
@@ -339,18 +364,22 @@ void Arm(bool prewarm) {
     Log("session");
 
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
+
     if (!dos || dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || dos->e_lfanew > 4096) {
         Log("unknown_build");
         return;
     }
+
     image = reinterpret_cast<BYTE*>(const_cast<IMAGE_DOS_HEADER*>(dos));
     const auto* pe = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
+
     if (pe->Signature != IMAGE_NT_SIGNATURE || pe->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
         pe->FileHeader.TimeDateStamp != kTimestamp ||
         pe->OptionalHeader.SizeOfImage != kImageSize ||
         std::memcmp(image + 0x144b3d0, kEnumeratorTag, sizeof(kEnumeratorTag)) ||
         std::memcmp(image + kRecordCopy, copyEntry, sizeof(copyEntry))) {
         Log("unknown_build");
+
         return;
     }
 
@@ -359,9 +388,11 @@ void Arm(bool prewarm) {
 
     // Runtime owns the removable reference while these callbacks are installed.
     constexpr DWORD selfFlags = GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+
     if (!GetModuleHandleExW(selfFlags | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                             reinterpret_cast<LPCWSTR>(&CachedCatalogue), &self)) {
         Log("module_handle_unavailable");
+
         return;
     }
 
@@ -374,8 +405,10 @@ void Arm(bool prewarm) {
     savedRecords = static_cast<BYTE*>(VirtualAlloc(nullptr, kMaxRecords * kRecordBytes,
                                                    MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
     cacheAllowed = savedRecords && EnsureWatches();
+
     if (!cacheAllowed) {
         Log("cache_unavailable");
+
         if (!StopWatches())
             Log("watch_stop_failed");
     }
@@ -384,6 +417,7 @@ void Arm(bool prewarm) {
                                              reinterpret_cast<uintptr_t>(&CachedCatalogue),
                                              &Log, cataloguePatch)) {
         Log("call_not_connected");
+
         return;
     }
 
@@ -400,6 +434,7 @@ void Arm(bool prewarm) {
     // Search binds only when the mounted mod's screen provides its opt-in edit widget.
     // Whether the catalogue prewarms at launch is a separate choice.
     bool searchArmed = search::ResolveSearchUi(image, uiThread);
+
     if ((cacheAllowed || searchArmed) &&
         !engine::dowde::ConnectCatalogueCall(image, kOpenMapListCall, kRefreshMapList,
                                              reinterpret_cast<uintptr_t>(&OpenSearchList),
@@ -418,6 +453,7 @@ void Arm(bool prewarm) {
     Log(searchArmed ? "armed_search" : "search_ui_unavailable");
     Log(cacheAllowed ? "armed_cache" : "armed_baseline");
 }
+
 } // namespace
 
 bool StopMapCatalogue() {
@@ -427,10 +463,12 @@ bool StopMapCatalogue() {
     if ((uiThread && GetCurrentThreadId() != uiThread) || withinCall || offlineRefresh ||
         search::HasSearchBindings()) {
         Log("catalogue_stop_unsafe");
+
         return false;
     }
 
     engine::dowde::CatalogueCallPatch* patches[] = {&reopenPatch, &searchPatch, &startupPatch, &cataloguePatch};
+
     for (const auto* patch : patches) {
         if (patch->call && !engine::dowde::OwnsCatalogueCall(*patch)) {
             Log("catalogue_stop_ownership_lost");
@@ -442,6 +480,7 @@ bool StopMapCatalogue() {
     // site fails, the caller must keep the DLL loaded; remaining calls go stock.
     cacheAllowed = false;
     search::SetSearchArmed(false);
+
     for (auto* patch : patches) {
         if (!engine::dowde::DisconnectCatalogueCall(*patch, &Log))
             return false;
@@ -453,6 +492,7 @@ bool StopMapCatalogue() {
     }
 
     ClearCache();
+
     if (savedRecords && !VirtualFree(savedRecords, 0, MEM_RELEASE))
         return false;
 
@@ -464,12 +504,14 @@ bool StopMapCatalogue() {
     self = nullptr;
     uiThread = 0;
     Log("catalogue_stopped");
+
     if (logFile != INVALID_HANDLE_VALUE) {
         CloseHandle(logFile);
         logFile = INVALID_HANDLE_VALUE;
     }
 
     InterlockedExchange(&armed, 0);
+
     return true;
 }
 
@@ -484,6 +526,7 @@ void CopyRecord(void* dest, const void* src) {
 void DestroyRecord(void* record) {
     destroyRecord(record);
 }
+
 } // namespace kivren::catalogue
 
 void InstallMapSearchAndCache(bool prewarm) {

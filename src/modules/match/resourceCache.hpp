@@ -1,9 +1,11 @@
 #pragma once
+
 #include "source.hpp"
 
 namespace kivren::match::detail {
 
 constexpr uint64_t sharedCacheLimit = 4ull << 30;
+
 struct ResourceCache {
     struct Item {
         std::size_t part;
@@ -57,4 +59,5 @@ struct ResourceCache {
 // Archive identities are for RAM only. Loose keys include the file stamp.
 std::string resourceIdentity(ResourceSource& source, const std::string& profile,
                              const std::string& resourceKey);
+
 } // namespace kivren::match::detail

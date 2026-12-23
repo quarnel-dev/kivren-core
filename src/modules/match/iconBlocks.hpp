@@ -1,4 +1,5 @@
 #pragma once
+
 #include "source.hpp"
 
 namespace kivren::match::detail {
@@ -48,4 +49,5 @@ struct IconBlocks {
     ByteBuffer get(const std::string& resourceKey, SgaEntry entry,
                    const std::function<ByteBuffer(uint64_t, std::size_t)>& fetch) noexcept;
 };
+
 } // namespace kivren::match::detail
